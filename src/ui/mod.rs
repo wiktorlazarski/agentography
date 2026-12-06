@@ -63,7 +63,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         App::update,
         App::themed_view,
     )
-    .title("Agentography")
+    .title("agentography")
     .settings(settings())
     .scale_factor(|app| f32::from(app.zoom_percent) / 100.0)
     .window(window::Settings {

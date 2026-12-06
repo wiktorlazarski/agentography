@@ -1,4 +1,4 @@
-Maintain Agentography, the Rust and Iced desktop app for previewing and installing project components for Codex and Claude Code.
+Maintain agentography, the Rust and Iced desktop app for previewing and installing project components for Codex and Claude Code.
 
 <!-- AUTONOMY DIRECTIVE — DO NOT REMOVE -->
 YOU ARE AN AUTONOMOUS CODING AGENT. EXECUTE TASKS TO COMPLETION WITHOUT ASKING FOR PERMISSION.

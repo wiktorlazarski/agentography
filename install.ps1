@@ -6,10 +6,10 @@ if ($env:OS -ne 'Windows_NT') {
     throw 'Use this installer on Windows. macOS and Linux use install.sh.'
 }
 
-$name = 'Agentography'
+$name = 'agentography'
 # Keep the existing install marker and lock for upgrades from the previous name.
 $id = 'io.github.wiktorlazarski.engineering-agents-marketplace'
-$binaryName = 'agentography'
+$binaryName = $name
 $executable = "$binaryName.exe"
 $applications = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs'
 $startMenu = [Environment]::GetFolderPath('Programs')
@@ -36,9 +36,28 @@ function Test-AppDirectory($path) {
 
 function Test-AppShortcut($path, $expectedTarget) {
     $existing = Get-Item -LiteralPath $path -Force
-    return (-not $existing.PSIsContainer -and
-        -not ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
-        $shell.CreateShortcut($path).TargetPath -eq $expectedTarget)
+    if ($existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+    $actualTarget = $shell.CreateShortcut($path).TargetPath
+    if ($actualTarget -ceq $expectedTarget) { return $true }
+    if ($actualTarget -ne $expectedTarget) { return $false }
+    # Case alone can distinguish two different installations in a case-sensitive directory.
+    $actualDir = Get-InstalledPath ([IO.Path]::GetDirectoryName($actualTarget))
+    $expectedDir = Get-InstalledPath ([IO.Path]::GetDirectoryName($expectedTarget))
+    return ($actualDir -and $expectedDir -and
+        [IO.Path]::GetFileName($actualDir) -ceq [IO.Path]::GetFileName($expectedDir) -and
+        [IO.Path]::GetFileName($actualTarget) -ceq [IO.Path]::GetFileName($expectedTarget))
+}
+
+function Get-InstalledPath($path) {
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    # Enumerating returns the spelling on disk, even on a case-insensitive volume.
+    $leaf = [IO.Path]::GetFileName($path)
+    $entries = [IO.Directory]::GetFileSystemEntries([IO.Path]::GetDirectoryName($path), $leaf)
+    foreach ($entry in $entries) {
+        if ([IO.Path]::GetFileName($entry) -ceq $leaf) { return $entry }
+    }
+    if ($entries.Count -eq 1) { return $entries[0] }
+    throw "Cannot identify the installation path at $path"
 }
 
 function Assert-Destination {
@@ -54,9 +73,12 @@ function Remove-LegacyInstallation($legacyName, $legacyExe, $legacyIcon) {
     $legacyDir = Join-Path $applications $legacyName
     $legacyShortcut = Join-Path $startMenu "$legacyName.lnk"
     try {
-        $legacyExists = Test-Path -LiteralPath $legacyDir
+        $existingDir = Get-InstalledPath $legacyDir
+        $existingShortcut = Get-InstalledPath $legacyShortcut
+        $legacyExists = $existingDir -and [IO.Path]::GetFileName($existingDir) -cne $name
         $owned = $legacyExists -and (Test-AppDirectory $legacyDir)
-        $ownedShortcut = ($owned -or -not $legacyExists) -and (Test-Path -LiteralPath $legacyShortcut) -and
+        $ownedShortcut = ($owned -or -not $legacyExists) -and $existingShortcut -and
+            [IO.Path]::GetFileName($existingShortcut) -cne "$name.lnk" -and
             (Test-AppShortcut $legacyShortcut (Join-Path $legacyDir $legacyExe))
         if ($owned) {
             # Deleting the executable first leaves a running old installation in place.
@@ -82,6 +104,7 @@ Assert-Destination
 $build = $null
 $stage = $null
 $stagedShortcut = $null
+$backupShortcut = $null
 $lock = $null
 $published = $false
 $committed = $false
@@ -119,7 +142,14 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\app-icon.ico') -Destination (Join-Path $incoming 'AppIcon.ico')
     Set-Content -LiteralPath (Join-Path $incoming '.app-id') -Value $id -Encoding Ascii
 
-    if (-not (Test-Path -LiteralPath $shortcut)) {
+    $existingDir = Get-InstalledPath $destination
+    $existingShortcut = Get-InstalledPath $shortcut
+    if ($existingDir) { [IO.Directory]::Move($existingDir, $previous) }
+    [IO.Directory]::Move($incoming, $destination)
+    $published = $true
+
+    if (-not $existingShortcut -or [IO.Path]::GetFileName($existingShortcut) -cne "$name.lnk" -or
+        $shell.CreateShortcut($existingShortcut).TargetPath -cne $target) {
         $stagedShortcut = Join-Path $startMenu ".eam-install-$([Guid]::NewGuid()).lnk"
         $link = $shell.CreateShortcut($stagedShortcut)
         $link.TargetPath = $target
@@ -127,14 +157,15 @@ try {
         $link.IconLocation = "$(Join-Path $destination 'AppIcon.ico'),0"
         $link.Description = 'Browse and install project components'
         $link.Save()
+        if ($existingShortcut) {
+            $backupShortcut = Join-Path $startMenu ".eam-previous-$([Guid]::NewGuid()).lnk"
+            [IO.File]::Move($existingShortcut, $backupShortcut)
+        }
+        [IO.File]::Move($stagedShortcut, $shortcut)
     }
-
-    if (Test-Path -LiteralPath $destination) { [IO.Directory]::Move($destination, $previous) }
-    [IO.Directory]::Move($incoming, $destination)
-    $published = $true
-    if ($stagedShortcut) { [IO.File]::Move($stagedShortcut, $shortcut) }
     $committed = $true
 
+    Remove-LegacyInstallation 'Agentography' $executable 'AppIcon.ico'
     Remove-LegacyInstallation 'Agent Part Picker' 'agent-part-picker.exe' 'AppIcon.ico'
     Remove-LegacyInstallation 'Engineering Agents Marketplace' 'engineering-agents-marketplace.exe' 'Marketplace.ico'
     Write-Output "Installed $destination"
@@ -143,10 +174,18 @@ try {
     if ($stage -and -not $committed) {
         try {
             if ($published) { [IO.Directory]::Move($destination, $incoming) }
-            if (Test-Path -LiteralPath $previous) { [IO.Directory]::Move($previous, $destination) }
+            if (Test-Path -LiteralPath $previous) { [IO.Directory]::Move($previous, $existingDir) }
         } catch {
             $preserveStage = $true
             Write-Warning "Installation could not be rolled back. Check $stage before removing it."
+        }
+    }
+    if ($backupShortcut -and [IO.File]::Exists($backupShortcut)) {
+        if ($committed) {
+            Remove-Item -LiteralPath $backupShortcut -Force -ErrorAction Continue
+        } else {
+            try { [IO.File]::Move($backupShortcut, $existingShortcut) }
+            catch { Write-Warning "Previous shortcut remains at $backupShortcut." }
         }
     }
     if ($stage -and -not $preserveStage -and (Test-Path -LiteralPath $stage)) {

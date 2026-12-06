@@ -10,7 +10,7 @@ Tag a reviewed source commit `vX.Y.Z` matching Cargo's version. Build with the p
 
 The checkout declares no macOS minimum. Start qualification on macOS 15, which has native GitHub runners for both architectures (`macos-15` and `macos-15-intel`). Set `MACOSX_DEPLOYMENT_TARGET=15.0` for **both** builds, inspect each executable's `minos` with `xcrun vtool -show-build`, and launch the final app on both native runners at that OS major version. Record the OS patch versions exercised. If a dependency needs a newer OS, raise the target and repeat qualification before setting the cask minimum. Homebrew currently classifies Intel macOS as Tier 3. Offer the same ZIP directly to Intel users once the native app passes. [Runner architectures](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) · [Rust macOS targets](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html) · [Homebrew support tiers](https://docs.brew.sh/Support-Tiers)
 
-Combine the executables with `lipo -create` and check the output with `lipo -verify_arch arm64 x86_64 "$binary"`. Pass its absolute path as `EAM_INSTALL_BINARY` and an empty staging directory as `EAM_INSTALL_APPLICATIONS_DIR` to `./install.sh`. This produces `Agentography.app` with bundle ID `io.github.wiktorlazarski.engineering-agents-marketplace`, executable `Contents/MacOS/agentography` and icon `Contents/Resources/AppIcon.icns`. Before signing, set `LSMinimumSystemVersion` to the release target and include the app's MIT license, catalog notices, bundled font licenses and required dependency notices in Resources. [Apple universal binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary) · [Catalog notices](../catalog/UPSTREAM-LICENSES.md) · [Font licenses](../src/ui/fonts/)
+Combine the executables with `lipo -create` and check the output with `lipo -verify_arch arm64 x86_64 "$binary"`. Pass its absolute path as `EAM_INSTALL_BINARY` and an empty staging directory as `EAM_INSTALL_APPLICATIONS_DIR` to `./install.sh`. This produces `agentography.app` with bundle ID `io.github.wiktorlazarski.engineering-agents-marketplace`, executable `Contents/MacOS/agentography` and icon `Contents/Resources/AppIcon.icns`. Before signing, set `LSMinimumSystemVersion` to the release target and include the app's MIT license, catalog notices, bundled font licenses and required dependency notices in Resources. [Apple universal binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary) · [Catalog notices](../catalog/UPSTREAM-LICENSES.md) · [Font licenses](../src/ui/fonts/)
 
 ## 2. Sign, notarize and freeze the ZIP
 
@@ -47,13 +47,13 @@ cask "agentography" do
   sha256 "<64 hex digits from SHA256SUMS>"
 
   url "https://github.com/wiktorlazarski/homebrew-tap/releases/download/v#{version}/agentography-#{version}-macos-universal.zip"
-  name "Agentography"
+  name "agentography"
   desc "Desktop catalog for Codex and Claude Code project components"
   homepage "https://github.com/wiktorlazarski/homebrew-tap"
 
   depends_on macos: :sequoia
 
-  app "Agentography.app"
+  app "agentography.app"
 end
 ```
 

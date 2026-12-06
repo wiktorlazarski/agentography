@@ -195,7 +195,7 @@ impl App {
                 Some(Message::ShowCatalog),
             ));
         } else {
-            header = header.push(heading("Agentography", if single { 18 } else { 19 }));
+            header = header.push(heading("agentography", if single { 18 } else { 19 }));
         }
         header = header.push(Space::new().width(Fill));
         if !single {

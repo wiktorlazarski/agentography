@@ -199,7 +199,7 @@ fn register_codex(planner: &mut Planner, name: &str, category: &str) -> Result<(
     let mut config = config::project_json(planner, CODEX_MARKETPLACE)?;
     if config.is_empty() {
         config.insert("name".into(), env!("CARGO_PKG_NAME").into());
-        config.insert("interface".into(), json!({"displayName": "Agentography"}));
+        config.insert("interface".into(), json!({"displayName": "agentography"}));
     }
     let marketplace_name = config
         .get("name")

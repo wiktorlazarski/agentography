@@ -5,7 +5,7 @@ The packing list has three actions. Try marking a bag as packed using only your 
 ## Install the agent
 
 1. Copy the [starter folder](starter/) to a new project folder. Open its `index.html` in your browser.
-2. In Agentography, search for **Accessibility Auditor**. Select the **Agent** from **Agency Agents** (`agency`). Choose the project copy and **Claude Code**.
+2. In agentography, search for **Accessibility Auditor**. Select the **Agent** from **Agency Agents** (`agency`). Choose the project copy and **Claude Code**.
 3. Select **Review changes**. The native install adds one file, `.claude/agents/testing-accessibility-auditor.md`. **Proposed** starts with `name: Accessibility Auditor` and contains the agent’s keyboard-testing instructions. Select **Install changes**.
 
 ## Try the packing list

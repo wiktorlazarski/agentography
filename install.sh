@@ -4,10 +4,10 @@ set -euo pipefail
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 cd "$repo"
 
-name=Agentography
+name=agentography
 # Preserve the installed app's OS identity and installer lock across the rename.
 id=io.github.wiktorlazarski.engineering-agents-marketplace
-executable=agentography
+executable=$name
 platform=$(uname -s)
 
 fail() {
@@ -69,6 +69,7 @@ stage=
 lock=
 published=0
 committed=0
+previous_destination=$destination
 
 cleanup() {
     local result=$?
@@ -79,8 +80,8 @@ cleanup() {
                 mv -- "$destination" "$stage/incoming" || result=1
             fi
             if [[ -d "$stage/previous" ]]; then
-                if [[ -e "$destination" || -L "$destination" ]] ||
-                    ! mv -- "$stage/previous" "$destination"; then
+                if [[ -e "$previous_destination" || -L "$previous_destination" ]] ||
+                    ! mv -- "$stage/previous" "$previous_destination"; then
                     printf 'Previous installation remains at %s\n' "$stage/previous" >&2
                     stage=
                     result=1
@@ -171,6 +172,15 @@ DESKTOP
 fi
 
 if [[ -d "$destination" ]]; then
+    if [[ "$platform" = Darwin ]]; then
+        # A case-insensitive volume may have resolved the former spelling.
+        for existing in "$directory"/[Aa]gentography.app; do
+            if [[ ! -L "$existing" && "$existing" -ef "$destination" ]]; then
+                previous_destination=$existing
+                break
+            fi
+        done
+    fi
     mv -- "$destination" "$stage/previous"
 fi
 mv -- "$incoming" "$destination"
@@ -181,9 +191,9 @@ fi
 committed=1
 
 if [[ "$platform" = Darwin ]]; then
-    for legacy_name in 'Agent Part Picker' 'Engineering Agents Marketplace'; do
+    for legacy_name in 'Agentography' 'Agent Part Picker' 'Engineering Agents Marketplace'; do
         legacy="$directory/$legacy_name.app"
-        if is_app_bundle "$legacy"; then
+        if [[ ! "$legacy" -ef "$destination" ]] && is_app_bundle "$legacy"; then
             mv -- "$legacy" "$stage/$legacy_name.app" ||
                 printf 'Could not retire %s. Close it and rerun install.sh.\n' "$legacy" >&2
         fi

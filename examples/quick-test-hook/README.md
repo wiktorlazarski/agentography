@@ -5,7 +5,7 @@ A small test checks that two minutes equal 120 seconds. Install a hook into a pr
 ## Review the settings merge
 
 1. Copy the whole [starter folder](starter/) to a new project folder, including its hidden `.claude/` directory. From the copy, run `npm run test:quick`. With Node.js and npm installed, it prints `2 minutes = 120 seconds`. The project has no package dependencies.
-2. In Agentography, search for **run-tests-after-changes**. Select the **Hook** from **Claude Code Templates** (`claude-code-templates`). Choose the project copy and **Claude Code**, then select **Review changes**.
+2. In agentography, search for **run-tests-after-changes**. Select the **Hook** from **Claude Code Templates** (`claude-code-templates`). Choose the project copy and **Claude Code**, then select **Review changes**.
 3. The native install modifies one file, `.claude/settings.json`. **Current** sets `env.EXAMPLE_MODE` to `local`. **Proposed** keeps that setting and adds a `PostToolUse` command with the matcher `Edit`. Read the command, then select **Install changes**.
 
 ## Trigger both results

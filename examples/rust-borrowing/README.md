@@ -8,7 +8,7 @@ Copy the [starter project](starter/) to a new folder. It needs Rust 1.70 or late
 
 ## Install the skill
 
-1. In Agentography, search for `rust-best-practices`. Choose the **Skill** from **Apollo GraphQL Skills** (`apollo`). Its source is `skills/rust-best-practices/SKILL.md`, a portable skill.
+1. In agentography, search for `rust-best-practices`. Choose the **Skill** from **Apollo GraphQL Skills** (`apollo`). Its source is `skills/rust-best-practices/SKILL.md`, a portable skill.
 2. Select **Choose project folder**, add the copy, choose **Codex**, then select **Use project** and **Review changes**.
 3. Expect **Review required** and 11 additions under `.agents/skills/rust-best-practices/`. The review includes `SKILL.md`, `LICENSE`, and `references/chapter_01.md` through `references/chapter_09.md`. Chapter 1 covers borrowing. The notes flag the Rust and Cargo requirements, the upstream `allowed-tools` setting that Codex omits, and Claude-specific substitution syntax to review.
 4. Select **Install changes**. Start a Codex chat in the copied project and paste this request.
