@@ -6,10 +6,9 @@ use iced::{
         Layout, Widget, layout, mouse, renderer,
         widget::{Tree, tree},
     },
-    widget::{Id, column, operation, selector, tooltip},
+    widget::{Id, column, tooltip},
 };
 
-const TARGET_WIDTH: u32 = 104;
 const PROJECTS: &str = "chooser-projects";
 
 fn cell_id(index: usize, target: Target) -> Id {
@@ -17,35 +16,13 @@ fn cell_id(index: usize, target: Target) -> Id {
 }
 
 pub(in crate::ui) fn reveal_project(index: usize, target: Target) -> Task<Message> {
-    selector::find(hidden_cell_offset(index, target)).then(|offset| match offset {
-        Some(y) => operation::scroll_to(PROJECTS, operation::AbsoluteOffset { x: 0.0, y }),
-        None => Task::none(),
-    })
-}
-
-fn hidden_cell_offset(index: usize, target: Target) -> impl selector::Selector<Output = f32> {
-    let list_id = Id::from(PROJECTS);
-    let cell = cell_id(index, target);
-    let mut list_center = None;
-    move |widget: selector::Candidate<'_>| {
-        let bounds = widget.bounds();
-        if widget.id() == Some(&list_id) {
-            list_center = Some(bounds.center_y());
-        }
-        if widget.id() == Some(&cell)
-            && widget
-                .visible_bounds()
-                .is_none_or(|v| v.height < bounds.height)
-        {
-            Some(bounds.center_y() - list_center?)
-        } else {
-            None
-        }
-    }
+    crate::ui::reveal_row(PROJECTS, cell_id(index, target))
 }
 
 impl ProjectChooser {
-    pub(super) fn view<'a>(&'a self, component: Option<&'a Entry>) -> View<'a> {
+    pub(super) fn view<'a>(&'a self, component: Option<&'a Entry>, size: Size) -> View<'a> {
+        let short = size.height < 540.0;
+        let target_width = if size.width < 560.0 { 76 } else { 104 };
         let enabled = self.picking.is_none();
         let close = self.focus_ring(
             ChooserFocus::Close,
@@ -74,8 +51,8 @@ impl ProjectChooser {
                 .font(MEDIUM)
                 .style(muted)
                 .width(Fill),
-            target_heading(Target::Codex),
-            target_heading(Target::ClaudeCode),
+            target_heading(Target::Codex, target_width),
+            target_heading(Target::ClaudeCode, target_width),
         ]
         .padding([9, 12])
         .align_y(Center);
@@ -113,8 +90,8 @@ impl ProjectChooser {
             rows = rows.push(
                 row![
                     project,
-                    self.cell(index, Target::Codex),
-                    self.cell(index, Target::ClaudeCode)
+                    self.cell(index, Target::Codex, target_width),
+                    self.cell(index, Target::ClaudeCode, target_width)
                 ]
                 .padding([5, 12])
                 .align_y(Center),
@@ -123,7 +100,12 @@ impl ProjectChooser {
         let table = container(column![
             container(headers).width(Fill).style(style::rail),
             divider(),
-            container(scroll_pane(rows).height(iced::Shrink).id(PROJECTS)).max_height(244),
+            container(
+                scroll_pane(rows)
+                    .height(if short { Fill } else { iced::Shrink })
+                    .id(PROJECTS)
+            )
+            .max_height(244),
         ])
         .width(Fill)
         .padding(1)
@@ -168,20 +150,24 @@ impl ProjectChooser {
                 .as_deref()
                 .map(|message| text(message).size(13).width(Fill).into()),
         );
-        let body = column![header, column![table, add_row].spacing(6), actions].spacing(18);
+        let body = column![header, column![table, add_row].spacing(6), actions].spacing(if short {
+            6
+        } else {
+            18
+        });
         let panel = container(body)
-            .padding(24)
+            .padding(if short { 12 } else { 24 })
             .width(Fill)
             .max_width(760)
             .style(style::chooser_panel);
         container(panel)
-            .padding(20)
+            .padding(if short { 8 } else { 20 })
             .center(Fill)
             .style(style::chooser_scrim)
             .into()
     }
 
-    fn cell(&self, index: usize, target: Target) -> View<'_> {
+    fn cell(&self, index: usize, target: Target, width: u32) -> View<'_> {
         let selected = self.selected == Some(index) && self.target == target;
         let dot = container(Space::new().width(8).height(8)).style(move |theme| {
             if selected {
@@ -201,7 +187,7 @@ impl ProjectChooser {
             )
             .style(|theme, status| Tone::Quiet.button(theme, status));
         container(self.focus_ring(ChooserFocus::Cell(index, target), button))
-            .width(TARGET_WIDTH)
+            .width(width)
             .id(cell_id(index, target))
             .into()
     }
@@ -221,12 +207,12 @@ impl ProjectChooser {
     }
 }
 
-fn target_heading(target: Target) -> View<'static> {
+fn target_heading(target: Target, width: u32) -> View<'static> {
     text(target.to_string())
         .size(12)
         .font(MEDIUM)
         .style(muted)
-        .width(TARGET_WIDTH)
+        .width(width)
         .align_x(Center)
         .into()
 }
@@ -287,18 +273,19 @@ impl Widget<Message, Theme, Renderer> for Backdrop<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::{MIN_WINDOW_SIZE, settings, tests::catalog_app};
+    use crate::ui::{MIN_WINDOW_SIZE, hidden_row_offset, settings, tests::catalog_app};
     use iced_test::{Simulator, selector::id, simulator::click};
 
     #[test]
-    fn minimum_window_keeps_modal_controls_reachable_and_background_inert()
+    fn zoomed_minimum_window_keeps_modal_controls_reachable_and_background_inert()
     -> Result<(), iced_test::Error> {
+        let size = MIN_WINDOW_SIZE / 1.5;
         let mut app = catalog_app();
-        let background = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view())
+        let background = Simulator::with_size(settings(), size, app.view())
             .find("Shortcuts")?
             .bounds();
         let _ = app.update(Message::ChooseFolder);
-        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        let mut ui = Simulator::with_size(settings(), size, app.view());
         ui.find("Add your first project folder below.")?;
         assert!(ui.find("Shortcuts").is_err());
         ui.point_at(background.center());
@@ -321,13 +308,16 @@ mod tests {
             .join("workspace");
         let _ = app.update(Message::ChooseFolder);
         let _ = app.update(Message::SelectProject(1, Target::Codex));
-        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
-        let bounds = Rectangle::with_size(MIN_WINDOW_SIZE);
-        assert!(ui.find(hidden_cell_offset(0, Target::Codex)).is_err());
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        let bounds = Rectangle::with_size(size);
+        assert!(
+            ui.find(hidden_row_offset(PROJECTS, cell_id(0, Target::Codex)))
+                .is_err()
+        );
         let last = ui.find(cell_id(7, Target::Codex))?.bounds();
         let list = ui.find(id(PROJECTS))?.bounds();
         assert_eq!(
-            ui.find(hidden_cell_offset(7, Target::Codex))?,
+            ui.find(hidden_row_offset(PROJECTS, cell_id(7, Target::Codex)))?,
             last.center_y() - list.center_y()
         );
         for label in [

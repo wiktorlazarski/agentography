@@ -88,8 +88,8 @@ fn colors(theme: &Theme) -> &'static Colors {
 }
 
 pub fn theme(dark: bool) -> Theme {
-    static LIGHT_THEME: LazyLock<Theme> = LazyLock::new(|| LIGHT.theme("Marketplace Light"));
-    static DARK_THEME: LazyLock<Theme> = LazyLock::new(|| DARK.theme("Marketplace Dark"));
+    static LIGHT_THEME: LazyLock<Theme> = LazyLock::new(|| LIGHT.theme("agentography Light"));
+    static DARK_THEME: LazyLock<Theme> = LazyLock::new(|| DARK.theme("agentography Dark"));
     if dark {
         DARK_THEME.clone()
     } else {

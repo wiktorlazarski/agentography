@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use engineering_agents_marketplace::{
+use agentography::{
     catalog::{Catalog, Format, Kind},
     install::{Action, Compatibility, Target, apply, preview},
 };

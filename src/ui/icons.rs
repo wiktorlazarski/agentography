@@ -1,4 +1,4 @@
-use engineering_agents_marketplace::catalog::Kind;
+use agentography::catalog::Kind;
 use iced::{
     Color, Theme,
     widget::{Svg, svg},

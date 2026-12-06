@@ -1,6 +1,6 @@
 use std::process::Command;
 
-use engineering_agents_marketplace::{
+use agentography::{
     catalog::Catalog,
     install::{Target, apply, preview},
 };

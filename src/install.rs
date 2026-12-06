@@ -365,6 +365,7 @@ fn preview_with(
 fn lock_project(project: &Path) -> Result<File, InstallError> {
     let temp = Dir::open_ambient_dir(std::env::temp_dir(), ambient_authority())?;
     let key = Sha256::digest(project.as_os_str().as_encoded_bytes());
+    // Older app versions must contend for the same project lock.
     let name = format!("engineering-agents-marketplace-{key:x}.lock");
     checked_path(&temp, Path::new(&name), false)?;
     let file = temp

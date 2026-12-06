@@ -5,6 +5,7 @@ mod icons;
 mod recent_projects;
 mod style;
 mod view;
+mod zoom;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -12,17 +13,21 @@ use std::{
     sync::Arc,
 };
 
-use appearance::Appearance;
-use chooser::{ChooserFocus, ProjectChooser};
-use engineering_agents_marketplace::{
+use agentography::{
     catalog::{Catalog, Kind, SearchIndex},
     install::{self, Plan, Target},
 };
-use iced::{Size, Subscription, Task, event, keyboard, system, theme, widget::operation, window};
+use appearance::Appearance;
+use chooser::{ChooserFocus, ProjectChooser};
+use iced::{
+    Size, Subscription, Task, event, keyboard, system, theme,
+    widget::{Id, operation, selector},
+    window,
+};
 
 const PAGE_SIZE: usize = 12;
 const FILE_PAGE_SIZE: usize = 8;
-const MIN_WINDOW_SIZE: Size = Size::new(850.0, 560.0);
+const MIN_WINDOW_SIZE: Size = Size::new(640.0, 480.0);
 const ALL_SOURCES: &str = "All sources";
 const ALL_TYPES: &str = "All types";
 const ALL_CATEGORIES: &str = "All categories";
@@ -58,12 +63,18 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         App::update,
         App::themed_view,
     )
-    .title("Engineering Agents Marketplace")
+    .title("agentography")
     .settings(settings())
+    .scale_factor(|app| f32::from(app.zoom_percent) / 100.0)
     .window(window::Settings {
         size: Size::new(1180.0, 790.0),
         min_size: Some(MIN_WINDOW_SIZE),
         position: window::Position::Centered,
+        icon: Some(window::icon::from_rgba(
+            include_bytes!("../../assets/window-icon-64.rgba").to_vec(),
+            64,
+            64,
+        )?),
         // Show the window after the initial system appearance arrives to avoid a light flash.
         visible: false,
         exit_on_close_request: false,
@@ -79,7 +90,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             if app.chooser.is_some() {
                 chooser::shortcuts()
             } else {
-                shortcuts()
+                event::listen_with(shortcut)
             },
             window::close_requests().map(Message::Close),
             system::theme_changes().map(Message::SystemTheme),
@@ -92,6 +103,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 struct App {
     catalog: Arc<Catalog>,
     appearance: Appearance,
+    zoom_percent: u8,
     system_theme: theme::Mode,
     preferences_dir: Option<PathBuf>,
     search: SearchIndex,
@@ -110,6 +122,7 @@ struct App {
     query: String,
     results: Vec<usize>,
     selected: usize,
+    show_component: bool,
     target: Target,
     project: Option<PathBuf>,
     recent_projects: Vec<PathBuf>,
@@ -138,6 +151,7 @@ enum Stage {
 enum Message {
     Appearance(Appearance),
     CycleAppearance,
+    Zoom(zoom::Action),
     InitialTheme(theme::Mode),
     SystemTheme(theme::Mode),
     Query(String),
@@ -151,6 +165,9 @@ enum Message {
     Kind(String),
     Clear,
     Select(usize),
+    OpenComponent(usize),
+    OpenSelected,
+    ShowCatalog,
     Move(isize),
     WindowResized,
     Target(Target),
@@ -185,72 +202,91 @@ enum SourceLink {
     Variant(usize),
 }
 
-fn shortcuts() -> Subscription<Message> {
-    event::listen_with(|event, status, _| {
-        if matches!(event, event::Event::Window(window::Event::Resized(_))) {
-            return Some(Message::WindowResized);
+fn shortcut(event: iced::Event, status: event::Status, _: window::Id) -> Option<Message> {
+    if zoom::Action::from_event(&event).is_some() {
+        return None;
+    }
+    if matches!(event, event::Event::Window(window::Event::Resized(_))) {
+        return Some(Message::WindowResized);
+    }
+    let event::Event::Keyboard(keyboard::Event::KeyPressed {
+        key,
+        modifiers,
+        repeat,
+        ..
+    }) = event
+    else {
+        return None;
+    };
+    use keyboard::key::Named;
+    match key.as_ref() {
+        keyboard::Key::Character("l" | "L")
+            if modifiers.command() && modifiers.shift() && !repeat =>
+        {
+            Some(Message::CycleAppearance)
         }
-        let event::Event::Keyboard(keyboard::Event::KeyPressed {
-            key,
-            modifiers,
-            repeat,
-            ..
-        }) = event
-        else {
-            return None;
-        };
-        use keyboard::key::Named;
-        match key.as_ref() {
-            keyboard::Key::Character("l" | "L")
-                if modifiers.command() && modifiers.shift() && !repeat =>
-            {
-                Some(Message::CycleAppearance)
-            }
-            keyboard::Key::Character("f") if modifiers.command() => Some(Message::FocusSearch),
-            keyboard::Key::Character("o") if modifiers.command() => Some(Message::ChooseFolder),
-            keyboard::Key::Character("1") if modifiers.command() => {
-                Some(Message::Target(Target::Codex))
-            }
-            keyboard::Key::Character("2") if modifiers.command() => {
-                Some(Message::Target(Target::ClaudeCode))
-            }
-            keyboard::Key::Named(Named::Enter) if modifiers.command() && !repeat => {
-                Some(if modifiers.shift() {
-                    Message::Install
-                } else {
-                    Message::Preview
-                })
-            }
-            keyboard::Key::Named(Named::ArrowDown) if modifiers.alt() => Some(Message::Move(1)),
-            keyboard::Key::Named(Named::ArrowUp) if modifiers.alt() => Some(Message::Move(-1)),
-            keyboard::Key::Named(Named::ArrowRight) if modifiers.alt() => {
-                Some(Message::MovePart(1))
-            }
-            keyboard::Key::Named(Named::ArrowLeft) if modifiers.alt() => {
-                Some(Message::MovePart(-1))
-            }
-            keyboard::Key::Named(Named::PageDown) => Some(Message::ScrollDetail(320.0)),
-            keyboard::Key::Named(Named::PageUp) => Some(Message::ScrollDetail(-320.0)),
-            keyboard::Key::Named(Named::F1) if !repeat => Some(Message::Shortcuts),
-            keyboard::Key::Named(Named::Tab) => Some(Message::Tab(modifiers.shift())),
-            keyboard::Key::Named(Named::Escape) if !repeat => Some(Message::Escape(status)),
-            _ => None,
+        keyboard::Key::Character("f") if modifiers.command() => Some(Message::FocusSearch),
+        keyboard::Key::Character("o") if modifiers.command() => Some(Message::ChooseFolder),
+        keyboard::Key::Character("1") if modifiers.command() => {
+            Some(Message::Target(Target::Codex))
         }
-    })
+        keyboard::Key::Character("2") if modifiers.command() => {
+            Some(Message::Target(Target::ClaudeCode))
+        }
+        keyboard::Key::Named(Named::Enter) if modifiers.command() && !repeat => {
+            Some(if modifiers.shift() {
+                Message::Install
+            } else {
+                Message::Preview
+            })
+        }
+        keyboard::Key::Named(Named::Enter)
+            if modifiers.is_empty() && !repeat && status == event::Status::Ignored =>
+        {
+            Some(Message::OpenSelected)
+        }
+        keyboard::Key::Named(Named::ArrowDown) if modifiers.alt() => Some(Message::Move(1)),
+        keyboard::Key::Named(Named::ArrowUp) if modifiers.alt() => Some(Message::Move(-1)),
+        keyboard::Key::Named(Named::ArrowRight) if modifiers.alt() => Some(Message::MovePart(1)),
+        keyboard::Key::Named(Named::ArrowLeft) if modifiers.alt() => Some(Message::MovePart(-1)),
+        keyboard::Key::Named(Named::PageDown) => Some(Message::ScrollDetail(320.0)),
+        keyboard::Key::Named(Named::PageUp) => Some(Message::ScrollDetail(-320.0)),
+        keyboard::Key::Named(Named::F1) if !repeat => Some(Message::Shortcuts),
+        keyboard::Key::Named(Named::Tab) => Some(Message::Tab(modifiers.shift())),
+        keyboard::Key::Named(Named::Escape) if !repeat => Some(Message::Escape(status)),
+        _ => None,
+    }
 }
 
 fn top(id: &'static str) -> Task<Message> {
     operation::snap_to(id, operation::RelativeOffset::START)
 }
 
-fn reveal_row(id: &'static str, index: usize, total: usize, page_size: usize) -> Task<Message> {
-    if index >= total {
-        return Task::none();
+fn hidden_row_offset(list: &'static str, row: Id) -> impl selector::Selector<Output = f32> {
+    let list_id = Id::from(list);
+    let mut list_center = None;
+    move |widget: selector::Candidate<'_>| {
+        let bounds = widget.bounds();
+        if widget.id() == Some(&list_id) {
+            list_center = Some(bounds.center_y());
+        }
+        if widget.id() == Some(&row)
+            && widget
+                .visible_bounds()
+                .is_none_or(|visible| visible.height < bounds.height)
+        {
+            Some(bounds.center_y() - list_center?)
+        } else {
+            None
+        }
     }
-    let start = index / page_size * page_size;
-    let count = (total - start).min(page_size);
-    let y = (index - start) as f32 / count.saturating_sub(1).max(1) as f32;
-    operation::snap_to(id, operation::RelativeOffset { x: 0.0, y })
+}
+
+fn reveal_row(list: &'static str, row: Id) -> Task<Message> {
+    selector::find(hidden_row_offset(list, row)).then(move |offset| match offset {
+        Some(y) => operation::scroll_to(list, operation::AbsoluteOffset { x: 0.0, y }),
+        None => Task::none(),
+    })
 }
 
 impl App {
@@ -290,6 +326,7 @@ impl App {
         Self {
             catalog,
             appearance: Appearance::System,
+            zoom_percent: 100,
             system_theme: theme::Mode::None,
             preferences_dir: None,
             search,
@@ -304,6 +341,7 @@ impl App {
             results,
             query: String::new(),
             selected: 0,
+            show_component: false,
             kind: None,
             source: None,
             category: None,
@@ -347,6 +385,7 @@ impl App {
     }
 
     fn refilter(&mut self, keep_selection: bool) -> Task<Message> {
+        self.show_component = false;
         let previous = self.results.get(self.selected).copied();
         let source = self.source.map(|i| self.catalog.sources[i].id.as_str());
         let discovery = self.category.map(|i| {
@@ -362,7 +401,11 @@ impl App {
             .filter(|_| keep_selection)
             .and_then(|id| self.results.iter().position(|&i| i == id))
             .unwrap_or(0);
-        let reveal = self.reveal_selection();
+        let reveal = if self.selected == 0 {
+            top("results")
+        } else {
+            self.reveal_selection()
+        };
         if self.results.get(self.selected).copied() == previous {
             return reveal;
         }
@@ -399,14 +442,21 @@ impl App {
     }
 
     fn reveal_selection(&self) -> Task<Message> {
-        if let Stage::Review { plan, file, .. } = &self.stage {
-            return reveal_row("paths", *file, plan.files().len(), FILE_PAGE_SIZE);
-        }
-        reveal_row("results", self.selected, self.results.len(), PAGE_SIZE)
+        let list = match &self.stage {
+            Stage::Review { plan, .. } if !plan.files().is_empty() => "paths",
+            Stage::Review { .. } => return Task::none(),
+            _ if !self.results.is_empty() => "results",
+            _ => return Task::none(),
+        };
+        reveal_row(list, Id::from("selected-row"))
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
+            Message::Zoom(action) => {
+                self.zoom_percent = action.apply(self.zoom_percent);
+                return Task::none();
+            }
             Message::InitialTheme(mode) => {
                 self.system_theme = mode;
                 return window::latest()
@@ -465,6 +515,8 @@ impl App {
                     | Message::Kind(_)
                     | Message::Clear
                     | Message::Select(_)
+                    | Message::OpenComponent(_)
+                    | Message::ShowCatalog
             )
         {
             return Task::none();
@@ -513,6 +565,19 @@ impl App {
                 return self.refilter(false);
             }
             Message::Select(index) => return self.select(index, false),
+            Message::OpenComponent(index) if index < self.results.len() => {
+                self.show_component = true;
+                return self.select(index, false);
+            }
+            Message::OpenSelected
+                if matches!(self.stage, Stage::Details) && !self.show_shortcuts =>
+            {
+                self.show_component = self.results.get(self.selected).is_some();
+            }
+            Message::ShowCatalog => {
+                self.show_component = false;
+                return self.reveal_selection();
+            }
             Message::WindowResized => return self.reveal_selection(),
             Message::Move(offset) => {
                 if let Stage::Review {
@@ -560,6 +625,7 @@ impl App {
                     return Task::none();
                 };
                 self.invalidate();
+                self.show_component = true;
                 self.stage = Stage::Previewing;
                 let (catalog, target, generation) =
                     (self.catalog.clone(), self.target, self.generation);
@@ -657,6 +723,8 @@ impl App {
             }
             Message::Escape(_) if self.show_shortcuts => self.show_shortcuts = false,
             Message::Escape(event::Status::Ignored) | Message::Back => {
+                self.show_component =
+                    matches!(self.stage, Stage::Review { .. } | Stage::Previewing);
                 self.invalidate();
                 return Task::batch([self.reveal_selection(), top("detail"), self.load_document()]);
             }
@@ -705,16 +773,13 @@ impl App {
                 self.notice = Some(format!("Could not open the upstream link. {error}"))
             }
             Message::FocusSearch => {
+                self.show_component = false;
+                let focus = Task::batch([top("results"), operation::focus("search")]);
                 if matches!(self.stage, Stage::Review { .. }) {
                     self.invalidate();
-                    return Task::batch([
-                        operation::focus("search"),
-                        self.reveal_selection(),
-                        top("detail"),
-                        self.load_document(),
-                    ]);
+                    return Task::batch([focus, top("detail"), self.load_document()]);
                 }
-                return operation::focus("search");
+                return focus;
             }
             Message::Tab(true) => return operation::focus_previous(),
             Message::Tab(false) => return operation::focus_next(),
@@ -742,7 +807,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use engineering_agents_marketplace::catalog::{Entry, Source};
+    use agentography::catalog::{Entry, Source};
 
     pub(super) fn catalog_app() -> App {
         let sources = ["first", "second"].map(|name| Source {
@@ -824,12 +889,13 @@ mod tests {
     }
 
     #[test]
-    fn minimum_window_browses_category_and_topic_without_typing() -> Result<(), iced_test::Error> {
+    fn two_pane_window_browses_category_and_topic_without_typing() -> Result<(), iced_test::Error> {
         use iced_test::{Simulator, selector::id, simulator::click};
 
+        let size = Size::new(850.0, 560.0);
         let mut app = catalog_app();
         for (facet, option) in [("Category", 2), ("Topic", 1)] {
-            let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+            let mut ui = Simulator::with_size(settings(), size, app.view());
             let bounds = ui.click(id(facet))?.bounds();
             // Iced paints menu options directly. Each menu row has the picker's height.
             let position = iced::Point::new(
@@ -847,13 +913,13 @@ mod tests {
         }
         assert!(app.query.is_empty());
         assert_eq!(app.results, [4]);
-        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        let mut ui = Simulator::with_size(settings(), size, app.view());
         ui.find("1 result")?;
         ui.find("Development  /  Tools")?;
         assert!(
             ui.find("Choose project folder")?
                 .bounds()
-                .is_within(&iced::Rectangle::with_size(MIN_WINDOW_SIZE))
+                .is_within(&iced::Rectangle::with_size(size))
         );
         ui.click("Clear filters")?;
         for message in ui.into_messages() {
@@ -861,7 +927,7 @@ mod tests {
         }
         assert_eq!(app.results.len(), 6);
         assert!(
-            Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view())
+            Simulator::with_size(settings(), size, app.view())
                 .find(id("Topic"))
                 .is_err()
         );
@@ -1127,6 +1193,55 @@ mod tests {
         assert_eq!(app.selected, PAGE_SIZE + 3);
         app.results.clear();
         assert_eq!(app.update(Message::WindowResized).units(), 0);
+    }
+
+    #[test]
+    fn short_catalog_scrolls_to_an_offscreen_selection_only() -> Result<(), iced_test::Error> {
+        use iced::{Event, mouse};
+        use iced_test::{Simulator, selector::id};
+
+        let mut app = catalog_app();
+        let _ = app.update(Message::Move(5));
+        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        let list = ui.find(id("results"))?.bounds();
+        let selected = ui.find(id("selected-row"))?.bounds();
+        let hidden = || hidden_row_offset("results", Id::from("selected-row"));
+        assert_eq!(ui.find(hidden())?, selected.center_y() - list.center_y());
+        ui.point_at(list.center());
+        ui.simulate([Event::Mouse(mouse::Event::WheelScrolled {
+            delta: mouse::ScrollDelta::Pixels {
+                x: 0.0,
+                y: -selected.y,
+            },
+        })]);
+        assert!(ui.find(hidden()).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn enter_opens_the_selected_search_result_in_a_narrow_window() -> Result<(), iced_test::Error> {
+        use iced_test::{Simulator, selector::id, simulator::press_key};
+
+        let mut app = catalog_app();
+        let _ = app.update(Message::Query("widget".into()));
+        let _ = app.update(Message::Move(1));
+        let selected = app.results[app.selected];
+        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        ui.click(id("search"))?;
+        let enter = press_key(keyboard::key::Named::Enter, Some("\r".into()));
+        let status = ui.simulate([enter.clone()])[0];
+        drop(ui);
+        let window = window::Id::unique();
+        let _ = app.update(shortcut(enter.clone(), status, window).unwrap());
+        assert!(app.show_component);
+        assert_eq!(app.results[app.selected], selected);
+        assert!(shortcut(enter.clone(), event::Status::Captured, window).is_none());
+        let mut repeated = enter;
+        if let iced::Event::Keyboard(keyboard::Event::KeyPressed { repeat, .. }) = &mut repeated {
+            *repeat = true;
+        }
+        assert!(shortcut(repeated, event::Status::Ignored, window).is_none());
+        Ok(())
     }
 
     #[test]

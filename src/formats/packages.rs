@@ -198,11 +198,8 @@ fn register_codex(planner: &mut Planner, name: &str, category: &str) -> Result<(
     let source_path = format!("./plugins/{name}");
     let mut config = config::project_json(planner, CODEX_MARKETPLACE)?;
     if config.is_empty() {
-        config.insert("name".into(), "engineering-agents-marketplace".into());
-        config.insert(
-            "interface".into(),
-            json!({"displayName": "Engineering Agents Marketplace"}),
-        );
+        config.insert("name".into(), env!("CARGO_PKG_NAME").into());
+        config.insert("interface".into(), json!({"displayName": "agentography"}));
     }
     let marketplace_name = config
         .get("name")
