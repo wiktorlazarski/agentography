@@ -9,6 +9,10 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::*;
 
+// Each slot includes the gap below its card, so offscreen rows have the same extent.
+const ROW_STRIDE: f32 = 124.0;
+const BOTTOM_PADDING: f32 = 10.0;
+
 impl App {
     pub(super) fn type_navigation(&self) -> View<'_> {
         let buttons = self.kinds.iter().enumerate().fold(
@@ -62,7 +66,12 @@ impl App {
         .into()
     }
 
-    pub(super) fn catalog_results(&self, compact: bool, short: bool) -> View<'_> {
+    pub(super) fn catalog_results(
+        &self,
+        compact: bool,
+        short: bool,
+        window_height: f32,
+    ) -> View<'_> {
         let mut title = row![heading(
             if compact {
                 "Catalog"
@@ -136,13 +145,8 @@ impl App {
                 .push(control("Clear filters", Tone::Quiet, Some(Message::Clear)).padding([2, 4]));
         }
 
-        let start = self.selected / PAGE_SIZE * PAGE_SIZE;
-        let mut cards = Column::new().spacing(3);
-        for (i, &index) in self.results.iter().enumerate().skip(start).take(PAGE_SIZE) {
-            cards = cards.push(self.result_row(&self.catalog.entries[index], i, compact));
-        }
-        if count == 0 {
-            cards = cards.push(
+        let cards = if count == 0 {
+            Column::new().push(
                 container(
                     column![
                         heading("No matching components", 16),
@@ -154,29 +158,70 @@ impl App {
                 )
                 .width(Fill)
                 .padding(16),
-            );
-        }
+            )
+        } else {
+            self.catalog_rows(compact, window_height)
+        };
         let filters = column![
             container(column![title, search, filters].spacing(if compact { 9 } else { 12 }))
                 .padding(Padding::from([14, 16]).top(if compact { 12 } else { 18 })),
             divider(),
             container(summary).width(Fill).center_y(36).padding([0, 16])
         ];
-        let cards = cards.padding(Padding::from([0, 12]).bottom(10));
-        let mut body = if short {
-            column![scroll_pane(filters.push(cards)).id("results").height(Fill)]
-        } else {
-            filters.push(scroll_pane(cards).id("results").height(Fill))
+        let cards = cards.padding(Padding::from([0, 12]).bottom(BOTTOM_PADDING));
+        let list = |content| {
+            scroll_pane(content)
+                .id("results")
+                .height(Fill)
+                .on_scroll(move |viewport| {
+                    // In a short window the filters scroll above the rows in this same pane.
+                    let header = viewport.content_bounds().height
+                        - count as f32 * ROW_STRIDE
+                        - BOTTOM_PADDING;
+                    let y = (viewport.absolute_offset().y - header.max(0.0)).max(0.0);
+                    Message::CatalogScrolled((y / ROW_STRIDE) as usize)
+                })
         };
-        if count > PAGE_SIZE {
-            body = body.push(divider()).push(
-                container(pager(start, count, PAGE_SIZE, Message::Select))
-                    .width(Fill)
-                    .padding([6, 8])
-                    .style(style::canvas),
-            );
+        if short {
+            list(filters.push(cards)).into()
+        } else {
+            filters.push(list(cards)).into()
         }
-        body.into()
+    }
+
+    fn catalog_rows(&self, compact: bool, window_height: f32) -> Column<'_, Message> {
+        const GROUP_SIZE: usize = 16;
+        let first = self.first_catalog_row.min(self.results.len() - 1);
+        let visible =
+            first.saturating_sub(2)..first + (window_height / ROW_STRIDE).ceil() as usize + 3;
+        let mut rows = Column::new();
+        // Keep groups in stable widget slots so scrolling cannot transfer a pressed
+        // button to another component. The selected group also stays available to reveal.
+        for (group, entries) in self.results.chunks(GROUP_SIZE).enumerate() {
+            let start = group * GROUP_SIZE;
+            let end = start + entries.len();
+            if (start < visible.end && end > visible.start) || (start..end).contains(&self.selected)
+            {
+                let mut cards = Column::new();
+                for (offset, &index) in entries.iter().enumerate() {
+                    cards = cards.push(
+                        container(self.result_row(
+                            &self.catalog.entries[index],
+                            start + offset,
+                            compact,
+                        ))
+                        .width(Fill)
+                        .height(ROW_STRIDE)
+                        .padding(Padding::ZERO.bottom(3))
+                        .clip(true),
+                    );
+                }
+                rows = rows.push(cards);
+            } else {
+                rows = rows.push(Space::new().height(entries.len() as f32 * ROW_STRIDE));
+            }
+        }
+        rows
     }
 
     fn result_row<'a>(&self, entry: &'a Entry, i: usize, compact: bool) -> View<'a> {
@@ -202,6 +247,7 @@ impl App {
                 .width(Fill)
                 .wrapping(text::Wrapping::WordOrGlyph)
             )
+            .height(Fill)
             .max_height(34)
             .clip(true),
             text(format!(
@@ -218,6 +264,8 @@ impl App {
         .spacing(6);
         selectable_row(
             button(content)
+                .height(Fill)
+                .clip(true)
                 .padding([10, 12])
                 .on_press(Message::OpenComponent(i)),
             i == self.selected,

@@ -20,7 +20,7 @@ use iced::{
 };
 
 use super::{
-    App, Appearance, FILE_PAGE_SIZE, Message, PAGE_SIZE, SourceLink, Stage,
+    App, Appearance, FILE_PAGE_SIZE, Message, SourceLink, Stage,
     document::{Discovery, prose},
     icons::Icon,
     style::{self, *},
@@ -232,7 +232,9 @@ impl App {
                 .push(divider());
         }
         if single && !review && !show_detail {
-            return page.push(self.catalog_results(compact, short)).into();
+            return page
+                .push(self.catalog_results(compact, short, size.height))
+                .into();
         }
         if let (
             Stage::Review {
@@ -280,7 +282,7 @@ impl App {
         page.push(
             panes
                 .push(
-                    container(self.catalog_results(compact, short))
+                    container(self.catalog_results(compact, short, size.height))
                         .width(list_width)
                         .height(Fill)
                         .style(style::canvas),
@@ -442,6 +444,70 @@ mod tests {
             ui.into_messages().next(),
             Some(Message::ChooseFolder)
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn catalog_scrollbar_reaches_and_opens_the_last_component() -> Result<(), iced_test::Error> {
+        use crate::ui::{MIN_WINDOW_SIZE, settings};
+        use agentography::catalog::{Catalog, Kind};
+        use iced::{Point, Size};
+        use iced_test::{Simulator, selector::id, simulator::click};
+        use std::sync::Arc;
+
+        let catalog = Arc::new(Catalog {
+            sources: Vec::new(),
+            entries: (0..48)
+                .map(|index| Entry {
+                    id: format!("component-{index}"),
+                    name: format!("Component {index:02}"),
+                    source: "Local".into(),
+                    kind: Kind::Agent,
+                    category: "Design".into(),
+                    discovery_category: None,
+                    discovery_topic: None,
+                    description: String::new(),
+                    variants: Vec::new(),
+                })
+                .collect(),
+        });
+        let scroll_to_end = |ui: &mut Simulator<'_, Message>| -> Result<(), iced_test::Error> {
+            let list = ui.find(id("results"))?.bounds();
+            ui.point_at(Point::new(
+                list.x + list.width - 1.0,
+                list.y + list.height - 1.0,
+            ));
+            ui.simulate(click());
+            Ok(())
+        };
+
+        for size in [Size::new(1180.0, 790.0), MIN_WINDOW_SIZE] {
+            let mut app = App::new(Arc::clone(&catalog));
+            let mut ui = Simulator::with_size(settings(), size, app.view());
+            assert!(ui.find("Component 00")?.visible_bounds().is_some());
+            assert!(ui.find("Previous").is_err());
+            assert!(ui.find("Next").is_err());
+            scroll_to_end(&mut ui)?;
+            for message in ui.into_messages() {
+                let _ = app.update(message);
+            }
+            assert_eq!(app.selected, 0);
+            assert!(!app.show_component);
+
+            // A fresh simulator resets Iced's native scroll offset on rebuild.
+            let mut ui = Simulator::with_size(settings(), size, app.view());
+            scroll_to_end(&mut ui)?;
+            ui.click("Component 47")?;
+            for message in ui.into_messages() {
+                let _ = app.update(message);
+            }
+            assert_eq!(app.results[app.selected], 47);
+            assert!(app.show_component);
+
+            let _ = app.update(Message::Query("Component".into()));
+            let mut ui = Simulator::with_size(settings(), size, app.view());
+            assert!(ui.find("Component 00")?.visible_bounds().is_some());
+        }
         Ok(())
     }
 

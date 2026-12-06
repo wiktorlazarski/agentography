@@ -25,7 +25,6 @@ use iced::{
     window,
 };
 
-const PAGE_SIZE: usize = 12;
 const FILE_PAGE_SIZE: usize = 8;
 const MIN_WINDOW_SIZE: Size = Size::new(640.0, 480.0);
 const ALL_SOURCES: &str = "All sources";
@@ -121,6 +120,7 @@ struct App {
     kind: Option<Kind>,
     query: String,
     results: Vec<usize>,
+    first_catalog_row: usize,
     selected: usize,
     show_component: bool,
     target: Target,
@@ -180,7 +180,7 @@ enum Message {
     Topic(String),
     Kind(String),
     Clear,
-    Select(usize),
+    CatalogScrolled(usize),
     OpenComponent(usize),
     OpenSelected,
     ShowCatalog,
@@ -358,6 +358,7 @@ impl App {
             kind_names,
             kind_counts,
             results,
+            first_catalog_row: 0,
             query: String::new(),
             selected: 0,
             show_component: false,
@@ -422,6 +423,7 @@ impl App {
             .and_then(|id| self.results.iter().position(|&i| i == id))
             .unwrap_or(0);
         let reveal = if self.selected == 0 {
+            self.first_catalog_row = 0;
             top("results")
         } else {
             self.reveal_selection()
@@ -452,14 +454,11 @@ impl App {
         if index >= self.results.len() || index == self.selected {
             return Task::none();
         }
-        let page_changed = self.selected / PAGE_SIZE != index / PAGE_SIZE;
         self.invalidate();
         self.selected = index;
         self.show_sources = false;
         let scroll_results = if keyboard {
             self.reveal_selection()
-        } else if page_changed {
-            top("results")
         } else {
             Task::none()
         };
@@ -539,7 +538,6 @@ impl App {
                     | Message::Topic(_)
                     | Message::Kind(_)
                     | Message::Clear
-                    | Message::Select(_)
                     | Message::OpenComponent(_)
                     | Message::ShowCatalog
             )
@@ -589,7 +587,7 @@ impl App {
                 self.topic = None;
                 return self.refilter(false);
             }
-            Message::Select(index) => return self.select(index, false),
+            Message::CatalogScrolled(first) => self.first_catalog_row = first,
             Message::OpenComponent(index) if index < self.results.len() => {
                 self.show_component = true;
                 return self.select(index, false);
@@ -981,7 +979,7 @@ mod tests {
             [ALL_CATEGORIES, "Design", "Development", "Engineering"]
         );
 
-        let _ = app.update(Message::Select(1));
+        let _ = app.update(Message::OpenComponent(1));
         let _ = app.update(Message::Sources);
         for filter in [
             Message::Category("Development".into()),
@@ -997,7 +995,7 @@ mod tests {
         assert_eq!(app.kind_count(Kind::Agent), 5);
         assert_eq!(app.kind_count(Kind::Hook), 0);
 
-        let _ = app.update(Message::Select(0));
+        let _ = app.update(Message::OpenComponent(0));
         app.stage = Stage::Previewing;
         let generation = app.generation;
         let _ = app.update(Message::Query("widget".into()));
@@ -1054,7 +1052,7 @@ mod tests {
         let _ = app.update(Message::Query("widget".into()));
         let _ = app.update(Message::Category("Development".into()));
         let _ = app.update(Message::Topic("Web".into()));
-        let _ = app.update(Message::Select(1));
+        let _ = app.update(Message::OpenComponent(1));
         let project = tempfile::tempdir().unwrap();
         let plan = Arc::new(
             install::preview(
@@ -1204,8 +1202,8 @@ mod tests {
         let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
         assert_eq!(app.load_document().units(), 1);
         let first = app.results[0];
-        let _ = app.update(Message::Select(1));
-        let _ = app.update(Message::Select(2));
+        let _ = app.update(Message::OpenComponent(1));
+        let _ = app.update(Message::OpenComponent(2));
         let last = app.results[2];
         assert_eq!(app.documents.pending, Some(first));
         let _ = app.update(Message::DocumentLoaded(first, Err("stale".into())));
@@ -1223,13 +1221,13 @@ mod tests {
     #[test]
     fn resizing_reveals_the_current_catalog_selection() {
         let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
-        let _ = app.update(Message::Select(PAGE_SIZE + 3));
+        let _ = app.update(Message::OpenComponent(150));
         let entry = app.results[app.selected];
         let _ = app.update(Message::Kind(app.catalog.entries[entry].kind.to_string()));
         assert_eq!(app.results[app.selected], entry);
         let _ = app.update(Message::Kind(ALL_TYPES.into()));
         assert_eq!(app.update(Message::WindowResized).units(), 1);
-        assert_eq!(app.selected, PAGE_SIZE + 3);
+        assert_eq!(app.selected, 150);
         app.results.clear();
         assert_eq!(app.update(Message::WindowResized).units(), 0);
     }
