@@ -10,16 +10,48 @@ use iced::{
     widget::{button, container, markdown, overlay::menu, pick_list, text, text_input},
 };
 
-pub const SANS: Font = Font::with_name("Inter");
-pub const MEDIUM: Font = Font {
-    weight: Weight::Medium,
-    ..SANS
-};
-pub const SEMIBOLD: Font = Font {
-    weight: Weight::Semibold,
-    ..SANS
-};
-pub const MONO: Font = Font::with_name("JetBrains Mono");
+const CMUX_FONT: &str = "JetBrainsMono Nerd Font";
+const BUNDLED_FONT: &str = "JetBrains Mono";
+
+fn choose_font<'a>(mut families: impl Iterator<Item = &'a str>) -> Font {
+    Font::with_name(
+        if families.any(|name| name.eq_ignore_ascii_case(CMUX_FONT)) {
+            CMUX_FONT
+        } else {
+            BUNDLED_FONT
+        },
+    )
+}
+
+pub fn ui_font() -> Font {
+    static FONT: LazyLock<Font> = LazyLock::new(|| {
+        let mut registry = iced::advanced::graphics::text::font_system()
+            .write()
+            .expect("Write font system");
+        choose_font(
+            registry
+                .raw()
+                .db()
+                .faces()
+                .flat_map(|face| face.families.iter().map(|(name, _)| name.as_str())),
+        )
+    });
+    *FONT
+}
+
+pub fn medium() -> Font {
+    Font {
+        weight: Weight::Medium,
+        ..ui_font()
+    }
+}
+
+pub fn semibold() -> Font {
+    Font {
+        weight: Weight::Semibold,
+        ..ui_font()
+    }
+}
 
 struct Colors {
     canvas: Color,
@@ -100,9 +132,9 @@ pub fn theme(dark: bool) -> Theme {
 pub fn document_text(dark: bool) -> markdown::Settings {
     let c = if dark { &DARK } else { &LIGHT };
     let mut style = markdown::Style::from_palette(c.palette());
-    style.font = SANS;
-    style.code_block_font = MONO;
-    style.inline_code_font = MONO;
+    style.font = ui_font();
+    style.code_block_font = ui_font();
+    style.inline_code_font = ui_font();
     style.inline_code_highlight.background = c.rail.into();
     style.inline_code_color = c.ink;
     markdown::Settings {
@@ -268,6 +300,38 @@ pub fn menu(theme: &Theme) -> menu::Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cmux_family_is_preferred_and_falls_back_to_the_bundled_typeface() {
+        use iced::advanced::graphics::text::cosmic_text::fontdb;
+
+        assert_eq!(
+            choose_font([BUNDLED_FONT, CMUX_FONT].into_iter()),
+            Font::with_name(CMUX_FONT)
+        );
+        let mut bundled = fontdb::Database::new();
+        for bytes in crate::ui::settings().fonts {
+            bundled.load_font_data(bytes.into_owned());
+        }
+        let names: Vec<_> = bundled
+            .faces()
+            .flat_map(|face| face.families.iter().map(|(name, _)| name.as_str()))
+            .collect();
+        assert!(names.contains(&BUNDLED_FONT));
+        assert_eq!(
+            choose_font(names.into_iter()),
+            Font::with_name(BUNDLED_FONT)
+        );
+        let family = ui_font().family;
+        assert_eq!(medium().family, family);
+        assert_eq!(semibold().family, family);
+        for dark in [false, true] {
+            let style = document_text(dark).style;
+            assert_eq!(style.font.family, family);
+            assert_eq!(style.inline_code_font.family, family);
+            assert_eq!(style.code_block_font.family, family);
+        }
+    }
 
     #[test]
     fn both_appearances_keep_labels_controls_and_selections_distinct() {

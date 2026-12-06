@@ -33,14 +33,14 @@ type View<'a> = Element<'a, Message>;
 fn heading<'a>(content: impl Into<Cow<'a, str>>, size: u32) -> Text<'a> {
     Text::new(content.into())
         .size(size)
-        .font(SEMIBOLD)
+        .font(semibold())
         .wrapping(text::Wrapping::WordOrGlyph)
 }
 
 fn mono<'a>(content: impl Into<Cow<'a, str>>) -> Text<'a> {
     Text::new(content.into())
         .size(12)
-        .font(MONO)
+        .font(ui_font())
         .wrapping(text::Wrapping::WordOrGlyph)
 }
 
@@ -49,7 +49,7 @@ fn control<'a>(
     tone: Tone,
     message: Option<Message>,
 ) -> Button<'a, Message> {
-    button(Text::new(label.into()).font(MEDIUM).size(13))
+    button(Text::new(label.into()).font(medium()).size(13))
         .padding([7, 12])
         .on_press_maybe(message)
         .style(move |t, s| tone.button(t, s))
@@ -67,7 +67,7 @@ fn icon_control<'a>(
         secondary
     };
     button(
-        row![icon.draw(16, color), text(label).font(MEDIUM).size(13)]
+        row![icon.draw(16, color), text(label).font(medium()).size(13)]
             .spacing(7)
             .align_y(Center),
     )
@@ -324,13 +324,15 @@ fn shortcut_guide(single: bool) -> View<'static> {
         "Ctrl"
     };
     let browse = column![
-        heading("Catalog and project", 15),
+        heading("Catalog and destination", 15),
         mono(format!(
             "{cmd}+F   Search     {alt}+Up/Down   Select result"
         )),
         mono("Enter   Open selected component"),
         mono(format!("{cmd}+1   Codex      {cmd}+2   Claude Code")),
-        mono(format!("{cmd}+O   Folder     {cmd}+Enter   Review changes")),
+        mono(format!(
+            "{cmd}+O   Destination     {cmd}+Enter   Review changes"
+        )),
         mono(format!("{cmd}+Shift+L   Cycle appearance")),
         mono(format!(
             "{zoom_modifier} with + or =, −, 0   Enlarge, reduce, reset text"
@@ -409,11 +411,7 @@ mod tests {
             let _ = app.update(message);
         }
         let mut ui = Simulator::with_size(settings(), size, app.view());
-        assert!(
-            ui.find("Choose project folder")?
-                .bounds()
-                .is_within(&bounds)
-        );
+        assert!(ui.find("Choose destination")?.bounds().is_within(&bounds));
         ui.click("Back to catalog")?;
         for message in ui.into_messages() {
             let _ = app.update(message);
@@ -443,7 +441,7 @@ mod tests {
             let _ = app.update(message);
         }
         let mut ui = Simulator::with_size(settings(), size, app.view());
-        ui.click("Choose project folder")?;
+        ui.click("Choose destination")?;
         assert!(matches!(
             ui.into_messages().next(),
             Some(Message::ChooseFolder)

@@ -1,5 +1,5 @@
 use super::*;
-use crate::ui::{ChooserFocus, ProjectChooser};
+use crate::ui::{ChooserFocus, ProjectChooser, Scope, install};
 use iced::{
     Length, Rectangle, Renderer, Size, Task, Theme,
     advanced::{
@@ -30,20 +30,33 @@ impl ProjectChooser {
                 .style(|theme, status| Tone::Quiet.button(theme, status))
                 .on_press_maybe(enabled.then_some(Message::CancelChooser)),
         );
-        let title = column![heading("Choose project", 23)]
+        let title = column![heading("Choose destination", 23)]
             .extend(component.map(|entry| {
-                text(format!(
-                    "Select a project and target for {}.",
-                    prose(&entry.name)
-                ))
-                .size(14)
-                .style(muted)
-                .wrapping(text::Wrapping::WordOrGlyph)
-                .into()
+                Text::new(prose(&entry.name))
+                    .size(14)
+                    .style(muted)
+                    .wrapping(text::Wrapping::WordOrGlyph)
+                    .into()
             }))
             .spacing(6)
             .width(Fill);
         let header = row![title, tooltip(close, "Close", tooltip::Position::Bottom)].spacing(12);
+        let scopes = [Scope::Project, Scope::Global].into_iter().map(|scope| {
+            self.focus_ring(
+                ChooserFocus::ScopeChoice(scope),
+                control(
+                    scope.label(),
+                    if scope == self.scope {
+                        Tone::Selected
+                    } else {
+                        Tone::Outlined
+                    },
+                    enabled.then_some(Message::ChooseScope(scope)),
+                ),
+            )
+        });
+        let header =
+            column![header, iced::widget::Row::with_children(scopes).spacing(4)].spacing(4);
         let add = self.focus_ring(
             ChooserFocus::Add,
             icon_control(
@@ -74,7 +87,46 @@ impl ProjectChooser {
             .as_deref()
             .map(|message| text(message).size(13).width(Fill).into());
         let spacing = if short { 6 } else { 18 };
-        let body = if self.projects.is_empty() {
+        let body = if self.scope == Scope::Global {
+            let targets = Target::ALL.into_iter().map(|target| {
+                self.focus_ring(
+                    ChooserFocus::GlobalTarget(target),
+                    control(
+                        target.to_string(),
+                        if target == self.target {
+                            Tone::Selected
+                        } else {
+                            Tone::Outlined
+                        },
+                        Some(Message::GlobalTarget(target)),
+                    ),
+                )
+            });
+            let root = component.map(|entry| install::global_root(self.target, entry.kind));
+            let confirm = self.focus_ring(
+                ChooserFocus::Confirm,
+                control(
+                    "Use global",
+                    Tone::Primary,
+                    root.as_ref()
+                        .is_some_and(Result::is_ok)
+                        .then_some(Message::ConfirmProject),
+                ),
+            );
+            let location = match root {
+                Some(Ok(path)) => path.display().to_string(),
+                Some(Err(error)) => error.to_string(),
+                None => String::new(),
+            };
+            column![
+                header,
+                iced::widget::Row::with_children(targets).spacing(4),
+                container(scroll_pane(mono(location)).height(iced::Shrink)).max_height(72),
+                row![Space::new().width(Fill), cancel, confirm]
+                    .align_y(Center)
+                    .spacing(6)
+            ]
+        } else if self.projects.is_empty() {
             column![
                 header,
                 text("Add your first project folder below.")
@@ -86,7 +138,6 @@ impl ProjectChooser {
         } else {
             let target_width = if size.width < 560.0 { 76 } else { 104 };
             let table = self.project_table(short, target_width);
-            let add_row = row![add].spacing(12).align_y(Center).extend(error);
             let confirm = self.focus_ring(
                 ChooserFocus::Confirm,
                 control(
@@ -95,10 +146,10 @@ impl ProjectChooser {
                     (enabled && self.selected.is_some()).then_some(Message::ConfirmProject),
                 ),
             );
-            let actions = row![Space::new().width(Fill), cancel, confirm]
+            let actions = row![add, Space::new().width(Fill), cancel, confirm]
                 .spacing(6)
                 .align_y(Center);
-            column![header, column![table, add_row].spacing(6), actions]
+            column![header, table, actions].extend(error)
         }
         .spacing(spacing);
         let panel = container(body)
@@ -115,9 +166,9 @@ impl ProjectChooser {
 
     fn project_table(&self, short: bool, target_width: u32) -> View<'_> {
         let headers = row![
-            text("Project")
+            text("Folder")
                 .size(12)
-                .font(MEDIUM)
+                .font(medium())
                 .style(muted)
                 .width(Fill),
             target_heading(Target::Codex, target_width),
@@ -213,7 +264,7 @@ impl ProjectChooser {
 fn target_heading(target: Target, width: u32) -> View<'static> {
     text(target.to_string())
         .size(12)
-        .font(MEDIUM)
+        .font(medium())
         .style(muted)
         .width(width)
         .align_x(Center)
@@ -291,7 +342,7 @@ mod tests {
         assert_eq!(app.chooser.as_ref().unwrap().focus, ChooserFocus::Add);
         let mut ui = Simulator::with_size(settings(), size, app.view());
         ui.find("Add your first project folder below.")?;
-        for label in ["Project", "Codex", "Claude Code", "Use project"] {
+        for label in ["Folder", "Codex", "Claude Code", "Use project"] {
             assert!(ui.find(label).is_err(), "{label}");
         }
         ui.find("Cancel")?;
@@ -332,8 +383,10 @@ mod tests {
             last.center_y() - list.center_y()
         );
         for label in [
-            "Choose project",
+            "Choose destination",
             "Project",
+            "Global",
+            "Folder",
             "Codex",
             "Claude Code",
             "Add project…",

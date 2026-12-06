@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{App, Message, Target, recent_projects, view};
+use super::{App, Message, Scope, Target, install, recent_projects, view};
 use iced::{
     Subscription, Task, event,
     keyboard::{self, key::Named},
@@ -9,6 +9,8 @@ use iced::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ChooserFocus {
     Close,
+    ScopeChoice(Scope),
+    GlobalTarget(Target),
     Cell(usize, Target),
     Add,
     Cancel,
@@ -19,6 +21,7 @@ pub(super) struct ProjectChooser {
     pub(super) projects: Vec<PathBuf>,
     pub(super) selected: Option<usize>,
     pub(super) target: Target,
+    pub(super) scope: Scope,
     pub(super) picking: Option<u64>,
     pub(super) error: Option<String>,
     pub(super) focus: ChooserFocus,
@@ -35,7 +38,9 @@ impl ProjectChooser {
             .as_ref()
             .and_then(|current| projects.iter().position(|p| p == current));
         let target = app.target;
-        let focus = if projects.is_empty() {
+        let focus = if app.scope == Scope::Global {
+            ChooserFocus::GlobalTarget(target)
+        } else if projects.is_empty() {
             ChooserFocus::Add
         } else {
             ChooserFocus::Cell(selected.unwrap_or(0), target)
@@ -44,6 +49,7 @@ impl ProjectChooser {
             projects,
             selected,
             target,
+            scope: app.scope,
             focus,
             picking: None,
             error: None,
@@ -59,12 +65,21 @@ impl ProjectChooser {
 
     fn tab(&mut self, back: bool) {
         use ChooserFocus::*;
-        let mut stops = vec![Close];
-        if !self.projects.is_empty() {
-            stops.push(Cell(self.selected.unwrap_or(0), self.target));
+        let mut stops = vec![
+            Close,
+            ScopeChoice(Scope::Project),
+            ScopeChoice(Scope::Global),
+        ];
+        if self.scope == Scope::Global {
+            stops.push(GlobalTarget(self.target));
+        } else {
+            if !self.projects.is_empty() {
+                stops.push(Cell(self.selected.unwrap_or(0), self.target));
+            }
+            stops.push(Add);
         }
-        stops.extend([Add, Cancel]);
-        if self.selected.is_some() {
+        stops.push(Cancel);
+        if self.scope == Scope::Global || self.selected.is_some() {
             stops.push(Confirm);
         }
         let current = stops
@@ -140,7 +155,19 @@ impl App {
             return Task::none();
         }
         match message {
-            Message::AddProject => {
+            Message::ChooseScope(scope) => {
+                chooser.scope = scope;
+                chooser.focus = ChooserFocus::ScopeChoice(scope);
+                chooser.error = None;
+                Task::none()
+            }
+            Message::GlobalTarget(target) if chooser.scope == Scope::Global => {
+                chooser.target = target;
+                chooser.focus = ChooserFocus::GlobalTarget(target);
+                chooser.error = None;
+                Task::none()
+            }
+            Message::AddProject if chooser.scope == Scope::Project => {
                 self.folder_request += 1;
                 let request = self.folder_request;
                 chooser.picking = Some(request);
@@ -155,7 +182,9 @@ impl App {
                     move |p| Message::Folder(request, p),
                 )
             }
-            Message::SelectProject(row, target) if row < chooser.projects.len() => {
+            Message::SelectProject(row, target)
+                if chooser.scope == Scope::Project && row < chooser.projects.len() =>
+            {
                 chooser.select(row, target);
                 Task::none()
             }
@@ -164,33 +193,46 @@ impl App {
                 Task::none()
             }
             Message::ConfirmProject => {
-                let Some(path) = chooser
-                    .selected
-                    .and_then(|i| chooser.projects.get(i))
-                    .cloned()
-                else {
-                    return Task::none();
-                };
-                if !path.is_dir() {
-                    chooser.error = Some(
-                        "This folder is unavailable. Use Add project to choose an existing folder."
-                            .into(),
-                    );
-                    return Task::none();
-                }
+                let scope = chooser.scope;
                 let target = chooser.target;
+                let mut changed = self.scope != scope || self.target != target;
+                match scope {
+                    Scope::Project => {
+                        let Some(path) = chooser
+                            .selected
+                            .and_then(|i| chooser.projects.get(i))
+                            .cloned()
+                        else {
+                            return Task::none();
+                        };
+                        if !path.is_dir() {
+                            chooser.error = Some("This folder is unavailable. Use Add project to choose an existing folder.".into());
+                            return Task::none();
+                        }
+                        changed |= self.project.as_ref() != Some(&path);
+                        recent_projects::remember(&mut self.recent_projects, &path);
+                        if let Some(directory) = &self.preferences_dir
+                            && let Err(error) = recent_projects::save(directory, &path)
+                        {
+                            eprintln!("Could not save recent project folders: {error}");
+                        }
+                        self.project = Some(path);
+                    }
+                    Scope::Global => {
+                        let Some(&index) = self.results.get(self.selected) else {
+                            return Task::none();
+                        };
+                        if install::global_root(target, self.catalog.entries[index].kind).is_err() {
+                            return Task::none();
+                        }
+                    }
+                }
                 self.chooser = None;
                 self.show_component = true;
-                recent_projects::remember(&mut self.recent_projects, &path);
-                if let Some(directory) = &self.preferences_dir
-                    && let Err(error) = recent_projects::save(directory, &path)
-                {
-                    eprintln!("Could not save recent project folders: {error}");
-                }
-                if self.project.as_ref() != Some(&path) || self.target != target {
+                self.scope = scope;
+                self.target = target;
+                if changed {
                     self.invalidate();
-                    self.project = Some(path);
-                    self.target = target;
                     return self.load_document();
                 }
                 Task::none()
@@ -203,6 +245,18 @@ impl App {
                 use ChooserFocus::*;
                 let action = match (chooser.focus, key) {
                     (Close | Cancel, Named::Enter | Named::Space) => Message::CancelChooser,
+                    (ScopeChoice(scope), Named::Enter | Named::Space) => {
+                        Message::ChooseScope(scope)
+                    }
+                    (ScopeChoice(_), Named::ArrowLeft) => Message::ChooseScope(Scope::Project),
+                    (ScopeChoice(_), Named::ArrowRight) => Message::ChooseScope(Scope::Global),
+                    (GlobalTarget(target), Named::Enter | Named::Space) => {
+                        Message::GlobalTarget(target)
+                    }
+                    (GlobalTarget(_), Named::ArrowLeft) => Message::GlobalTarget(Target::Codex),
+                    (GlobalTarget(_), Named::ArrowRight) => {
+                        Message::GlobalTarget(Target::ClaudeCode)
+                    }
                     (Add, Named::Enter | Named::Space) => Message::AddProject,
                     (Confirm, Named::Enter | Named::Space) => Message::ConfirmProject,
                     (Cell(row, target), Named::Enter)

@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::{Scope, install};
 use iced::widget::column;
 
 impl App {
@@ -18,7 +19,7 @@ impl App {
             Icon::Kind(entry.kind).draw(15, secondary),
             text(entry.kind.to_string())
                 .size(12)
-                .font(MEDIUM)
+                .font(medium())
                 .style(muted)
         ]
         .spacing(6)
@@ -50,13 +51,13 @@ impl App {
         let metadata = row![
             column![
                 text("Catalog source").size(11).style(muted),
-                text(source_name).size(14).font(MEDIUM)
+                text(source_name).size(14).font(medium())
             ]
             .spacing(4)
             .width(Fill),
             column![
                 text("Source formats").size(11).style(muted),
-                text(formats).size(14).font(MEDIUM)
+                text(formats).size(14).font(medium())
             ]
             .spacing(4)
             .width(Fill),
@@ -65,7 +66,7 @@ impl App {
         let tab = |label: &'static str, current: bool| {
             let label = text(label)
                 .size(14)
-                .font(if current { SEMIBOLD } else { SANS });
+                .font(if current { semibold() } else { ui_font() });
             let label = if current {
                 label.style(|theme| text::Style {
                     color: Some(foreground(theme)),
@@ -108,7 +109,7 @@ impl App {
         column![
             scroll_pane(body.padding(inset)).height(Fill).id("detail"),
             divider(),
-            container(self.install_controls(width))
+            container(self.install_controls(width, entry))
                 .width(Fill)
                 .padding([13, inset])
         ]
@@ -212,7 +213,7 @@ impl App {
         }
     }
 
-    fn install_controls(&self, width: f32) -> View<'_> {
+    fn install_controls(&self, width: f32, entry: &Entry) -> View<'_> {
         let busy = matches!(self.stage, Stage::Installing { .. });
         let target = pick_list(&Target::ALL[..], Some(self.target), Message::Target)
             .padding([7, 9])
@@ -225,26 +226,30 @@ impl App {
                 close_after: Some(_),
             } => ("Finishing install…", Icon::Review, None),
             Stage::Installing { .. } => ("Installing…", Icon::Review, None),
-            _ if self.project.is_none() => (
-                "Choose project folder",
+            _ if self.scope == Scope::Project && self.project.is_none() => (
+                "Choose destination",
                 Icon::Folder,
                 Some(Message::ChooseFolder),
             ),
             _ => ("Review changes", Icon::Review, Some(Message::Preview)),
         };
         let mut body = Column::new().spacing(9);
-        if let Some(path) = &self.project {
+        let destination = match self.scope {
+            Scope::Project => self.project.as_ref().map(|path| path.display().to_string()),
+            Scope::Global => Some(
+                install::global_root(self.target, entry.kind)
+                    .map_or_else(|error| error.to_string(), |path| path.display().to_string()),
+            ),
+        };
+        if let Some(path) = destination {
             body = body.push(
                 row![
-                    Icon::Folder.draw(16, secondary),
-                    container(
-                        scroll_pane(mono(path.display().to_string()).style(muted))
-                            .height(iced::Shrink)
-                    )
-                    .max_height(42)
-                    .width(Fill),
+                    text(self.scope.label()).size(12).font(medium()),
+                    container(scroll_pane(mono(path).style(muted)).height(iced::Shrink))
+                        .max_height(42)
+                        .width(Fill),
                     control(
-                        "Change folder",
+                        "Change",
                         Tone::Quiet,
                         (!busy).then_some(Message::ChooseFolder)
                     ),
@@ -254,7 +259,7 @@ impl App {
             );
         }
         let mut actions = row![
-            text("Target").size(12).font(MEDIUM).style(muted),
+            text("Target").size(12).font(medium()).style(muted),
             target,
             Space::new().width(Fill)
         ]
@@ -285,7 +290,7 @@ impl App {
         let title = column![
             row![
                 Icon::Kind(entry.kind).draw(15, secondary),
-                Text::new(prose(&entry.name)).size(13).font(MEDIUM)
+                Text::new(prose(&entry.name)).size(13).font(medium())
             ]
             .spacing(7)
             .align_y(Center),
@@ -293,16 +298,23 @@ impl App {
         ]
         .spacing(5)
         .width(Fill);
-        let target = text(plan.target().to_string()).font(SEMIBOLD).size(14);
-        let project = mono(plan.project().display().to_string()).style(muted);
+        let scope = if plan.is_global() {
+            Scope::Global
+        } else {
+            Scope::Project
+        };
+        let target = text(format!("{} · {}", scope.label(), plan.target()))
+            .font(semibold())
+            .size(14);
+        let root = mono(plan.destination_root().display().to_string()).style(muted);
         let header: View<'_> = if single {
-            column![title, row![target, project.width(Fill)].spacing(8)]
+            column![title, row![target, root.width(Fill)].spacing(8)]
                 .spacing(6)
                 .into()
         } else {
             row![
                 title,
-                column![target, project]
+                column![target, container(scroll_pane(root)).max_height(42)]
                     .align_x(iced::Alignment::End)
                     .spacing(4)
                     .width(Fill)
@@ -328,7 +340,7 @@ impl App {
             })
             .collect::<Vec<_>>()
             .join(" · ");
-        let files_heading = heading(format!("Project files ({})", files.len()), 17);
+        let files_heading = heading(format!("{} files ({})", scope.label(), files.len()), 17);
         let counts = text(counts).size(12).style(muted);
         let mut nav = if single {
             column![
@@ -356,7 +368,7 @@ impl App {
             let selected = options.get(index).copied();
             nav = nav.push(
                 pick_list(options, selected, |file| Message::SelectFile(file.index))
-                    .font(MONO)
+                    .font(ui_font())
                     .text_size(12)
                     .width(Fill)
                     .padding([7, 9])
@@ -411,7 +423,8 @@ impl App {
             .style(style::inset);
         let mut preview = column![compatibility].width(Fill).spacing(20);
         if let Some(change) = files.get(index) {
-            let mut file = column![mono(change.path().display().to_string()).size(15)].spacing(8);
+            let path = plan.destination_root().join(change.path());
+            let mut file = column![mono(path.display().to_string()).size(15)].spacing(8);
             if change.executable() {
                 file = file.push(text("Proposed file is executable.").size(12).style(muted));
             }
