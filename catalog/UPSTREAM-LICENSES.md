@@ -2,6 +2,19 @@
 
 The catalog includes metadata from the repositories below. Component files are fetched directly from their pinned upstream revisions. Linked skills and plugins retain the legal files of their own bundle.
 
+## Selected agents and skills
+
+The installer includes the upstream license with each of these components. Playwright also includes its upstream NOTICE. The catalog displays shortened descriptions for discovery.
+
+| Component | Upstream attribution | License |
+| --- | --- | --- |
+| [Prompt Regression Tester](https://github.com/VoltAgent/awesome-codex-subagents) | Copyright (c) 2026 VoltAgent | [MIT](https://github.com/VoltAgent/awesome-codex-subagents/blob/main/LICENSE) |
+| [Figma to HTML](https://github.com/proflead/codex-agents-library) | Copyright (c) 2026 Claude Code Agent Library Contributors | [MIT](https://github.com/proflead/codex-agents-library/blob/main/LICENSE) |
+| [Playwright Test Planner](https://github.com/microsoft/playwright) | Portions Copyright (c) Microsoft Corporation. Portions Copyright 2017 Google Inc. The [NOTICE](https://github.com/microsoft/playwright/blob/main/NOTICE) credits code derived from Puppeteer. | [Apache-2.0](https://github.com/microsoft/playwright/blob/main/LICENSE) |
+| [Rust Best Practices](https://github.com/apollographql/skills) | Copyright (c) 2024 Apollo Graph, Inc. | [MIT](https://github.com/apollographql/skills/blob/main/LICENSE) |
+| [Property-Based Testing](https://github.com/trailofbits/skills/tree/main/plugins/property-based-testing) | Trail of Bits | [CC BY-SA 4.0](https://github.com/trailofbits/skills/blob/main/LICENSE) |
+| [Skill Scanner](https://github.com/getsentry/skills) | Copyright 2025 Functional Software, Inc. dba Sentry | [Apache-2.0](https://github.com/getsentry/skills/blob/main/LICENSE) |
+
 ## Agency Agents
 
 [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents)

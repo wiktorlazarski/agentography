@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 import unittest
 
-from refresh_catalog import Snapshot, config_assets, external_variants, project_entries, template_assets
+from refresh_catalog import Snapshot, build, config_assets, external_variants, project_entries, template_assets
 
 
 REVISION = 'a' * 40
@@ -72,6 +72,47 @@ class CatalogTests(unittest.TestCase):
             (component,) = project_entries({'id': 'test'}, source, Path(tmp))
             self.assertEqual(component['id'], 'test:agent/review')
             self.assertEqual([item['format'] for item in component['variants']], ['claude_code', 'codex'])
+
+    def test_selected_project_entries_preserve_bundles_and_exclude_siblings(self):
+        primary = 'plugins/sample/skills/review/SKILL.md'
+        config = {'id': 'test', 'name': 'Test', 'repository': 'test/project', 'adapter': 'project',
+                  'branch': 'main', 'category': 'Testing', 'path': primary, 'notice': 'Install uv.'}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = archive(root / 'snapshot.tar.gz', {
+                primary: b'---\nname: review\ndescription: Check files\n  for problems.\n---\n',
+                'plugins/sample/skills/review/scripts/check.py': b'check',
+                'plugins/sample/skills/reviewer/SKILL.md': b'Sibling',
+                'LICENSE': b'Terms',
+                'NOTICE': b'Author',
+            })
+            config['legal_files'] = ['LICENSE', 'NOTICE']
+            (entry,) = build([config], {'test': REVISION}, {'test': source}, root, False)['entries']
+            self.assertEqual((entry['id'], entry['name'], entry['description']),
+                             ('test:' + primary, 'review', 'Check files for problems.'))
+            (bundle,) = entry['variants']
+            self.assertEqual((bundle['format'], bundle['notice']), ('portable', 'Install uv.'))
+            self.assertEqual({item['path']: item.get('relative_path') for item in bundle['files']}, {
+                'LICENSE': 'LICENSE', 'NOTICE': 'NOTICE', primary: None,
+                'plugins/sample/skills/review/scripts/check.py': None,
+            })
+            config['legal_files'].append('missing')
+            with self.assertRaisesRegex(ValueError, 'missing required files'):
+                build([config], {}, {'test': source}, root, True)
+
+    def test_selected_skill_rejects_case_insensitive_license_collision(self):
+        primary = 'skills/review/SKILL.md'
+        config = {'id': 'test', 'name': 'Test', 'repository': 'test/project', 'adapter': 'project',
+                  'branch': 'main', 'category': 'Testing', 'path': primary}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = archive(root / 'snapshot.tar.gz', {
+                primary: b'---\nname: review\ndescription: Check files\n---\n',
+                'skills/review/License': b'Component terms',
+                'LICENSE': b'Repository terms',
+            })
+            with self.assertRaisesRegex(ValueError, 'conflicts with a bundle destination'):
+                build([config], {}, {'test': source}, root, True)
 
     def test_framework_layer_keeps_defaults_and_overrides_matching_destinations(self):
         language = 'cli-tool/templates/javascript-typescript'

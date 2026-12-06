@@ -17,7 +17,7 @@ A desktop catalog for finding and installing subagents, skills, hooks, and other
 
 ## About
 
-Search 2,517 entries from Agency Agents and Claude Code Templates in one window. Select a component to read its source Markdown, then choose a project and target to see which files will be added or updated. The review shows current and proposed contents alongside any behavior that needs manual setup. [Agency Agents](https://github.com/msitarzewski/agency-agents) · [Claude Code Templates](https://github.com/davila7/claude-code-templates)
+Search across eight sources, including Agency Agents and Claude Code Templates. The catalog also includes native Codex agents for prompt regression testing and Figma design implementation, Microsoft's Playwright test planner, and skills from Apollo GraphQL, Trail of Bits, and Sentry. Select a component to read its instructions, then choose a project and target to review the files and any setup it needs. [Catalog sources](catalog/sources.json)
 
 You can search and filter the bundled catalog offline. To show a source document or prepare an installable preview, the app fetches files from the pinned revision and checks their hashes. It prefers a native definition for your target. When a conversion is needed, the review shows the result and identifies settings that need your attention.
 
@@ -85,9 +85,11 @@ cargo test --locked --all-targets
 python3 -B -m unittest discover -s scripts
 ```
 
-For the network checks, run `./scripts/verify-upstream.sh` with Bash and Python 3.11 or newer. It checks that the pinned sources reproduce the bundled index, then installs an Agency agent, a Templates skill, and a hook in temporary projects. To run just those installs, use `cargo test --locked --no-default-features --test upstream_install -- --ignored`.
+The desktop tests use `iced_test` to type into the catalog, select a result, and check the folder action at the minimum window size. Run `actionlint` from the repository root to check the GitHub Actions workflows.
 
-To add a GitHub catalog, put its ID, display name, repository, branch, and adapter in [the source registry](catalog/sources.json). Use the `project` adapter for standard project folders or add an adapter for a different layout. With Python 3.11 or newer, run the generator and include the updated index in your pull request.
+For the network checks, run `./scripts/verify-upstream.sh` with Bash and Python 3.11 or newer. It reproduces the pinned index and installs components in temporary projects, including the six curated additions on both targets. Run just the installs with `cargo test --locked --no-default-features --test upstream_install -- --ignored`. Linux CI also validates the installed Apollo skill on both targets with the Agent Skills reference CLI. With the CI version of `skills-ref` on your path, run `cargo test --locked --test skills_ref -- --ignored`. [Pinned CI tools](.github/workflows/ci.yml)
+
+To add a GitHub catalog, register its ID, display name, repository, branch, and adapter. The `project` adapter discovers standard project folders. Set its `path` to one agent definition or a skill's `SKILL.md` to import just that component and its companion files. See the existing entries for category, setup notes, and license paths. With Python 3.11 or newer, run the generator and include the updated index in your pull request. [Source registry](catalog/sources.json)
 
 ```bash
 python3 scripts/refresh_catalog.py --latest

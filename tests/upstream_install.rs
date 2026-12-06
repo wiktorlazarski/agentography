@@ -7,6 +7,94 @@ use engineering_agents_marketplace::{
 use sha2::{Digest, Sha256};
 
 #[test]
+#[ignore = "downloads the six curated components from their pinned revisions"]
+fn curated_components_install_with_their_support_files_in_both_targets() {
+    let catalog = Catalog::bundled().unwrap();
+    for (source, name, kind) in [
+        ("voltagent", "prompt-regression-tester", Kind::Agent),
+        ("proflead", "figma_to_html", Kind::Agent),
+        ("playwright", "playwright-test-planner", Kind::Agent),
+        ("apollo", "rust-best-practices", Kind::Skill),
+        ("trailofbits", "property-based-testing", Kind::Skill),
+        ("sentry", "skill-scanner", Kind::Skill),
+    ] {
+        let entry = catalog
+            .entries
+            .iter()
+            .find(|entry| entry.source == source && entry.name == name && entry.kind == kind)
+            .unwrap_or_else(|| panic!("missing catalog entry {source}/{name}"));
+        let variant = &entry.variants[0];
+        let upstream_dir = Path::new(&variant.path).parent().unwrap();
+        assert!(variant.files.iter().any(|asset| asset.path == "LICENSE"));
+        for target in Target::ALL {
+            let project = tempfile::tempdir().unwrap();
+            let plan = preview(&catalog, entry, project.path(), target).unwrap();
+            assert!(
+                plan.is_installable(),
+                "{name} on {target}: {:?}",
+                plan.notes()
+            );
+            assert_eq!(apply(&plan).unwrap(), plan.files().len());
+            let (agents, licenses, skills, extension, native) = match target {
+                Target::Codex => (
+                    ".codex/agents",
+                    ".codex/licenses",
+                    ".agents/skills",
+                    "toml",
+                    Format::Codex,
+                ),
+                Target::ClaudeCode => (
+                    ".claude/agents",
+                    ".claude/licenses",
+                    ".claude/skills",
+                    "md",
+                    Format::ClaudeCode,
+                ),
+            };
+            if variant.format == native {
+                assert_eq!(
+                    plan.compatibility(),
+                    Compatibility::Native,
+                    "{name} on {target}"
+                );
+            }
+            for asset in &variant.files {
+                let primary = asset.path == variant.path;
+                let dest = if kind == Kind::Agent && primary {
+                    Path::new(agents).join(name).with_extension(extension)
+                } else {
+                    let relative = asset
+                        .relative_path
+                        .as_deref()
+                        .map(Path::new)
+                        .unwrap_or_else(|| {
+                            Path::new(&asset.path).strip_prefix(upstream_dir).unwrap()
+                        });
+                    Path::new(if kind == Kind::Agent {
+                        licenses
+                    } else {
+                        skills
+                    })
+                    .join(name)
+                    .join(relative)
+                };
+                let bytes = fs::read(project.path().join(&dest))
+                    .unwrap_or_else(|e| panic!("{dest:?}: {e}"));
+                let change = plan.files().iter().find(|f| f.path() == dest).unwrap();
+                assert_eq!(bytes.as_slice(), change.after());
+                if !primary || plan.compatibility() == Compatibility::Native {
+                    assert_eq!(
+                        format!("{:x}", Sha256::digest(bytes)),
+                        asset.sha256,
+                        "{dest:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "downloads one definition from its pinned public revision"]
 fn agency_frontend_developer_installs_in_both_targets() {
     let catalog = Catalog::bundled().unwrap();

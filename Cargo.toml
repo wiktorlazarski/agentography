@@ -38,4 +38,5 @@ unicode-segmentation = { version = "1", optional = true }
 url = { version = "2", optional = true }
 
 [dev-dependencies]
+iced_test = "0.14"
 tempfile = "3"

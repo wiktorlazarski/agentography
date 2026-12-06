@@ -117,8 +117,8 @@ def markdown_header(data):
         if found is None:
             continue
         key, value = found.groups()
-        if not value or value[0] in '|>':
-            body = []
+        if not value.startswith(('"', "'")):
+            body = [] if not value or value[0] in '|>' else [value]
             for part in lines[i + 1:]:
                 if part and not part[0].isspace():
                     break
@@ -412,16 +412,60 @@ def project_entries(source, snapshot, _cache):
         yield row(source, f'{kind}/{name}', kind, 'General', variants, metadata[kind, name])
 
 
+def project_adapter(config):
+    if 'path' not in config:
+        return lambda path: path.startswith(('.claude/', '.codex/', '.agents/')), project_entries
+
+    primary = config['path']
+    legal_files = config.get('legal_files', ['LICENSE'])
+    if not safe_path(primary) or not all(safe_path(path) for path in legal_files):
+        raise ValueError(f'Unsafe component path in {config["id"]}')
+    root = str(PurePosixPath(primary).parent)
+    if primary.endswith('/SKILL.md'):
+        kind, format = 'skill', 'portable'
+    elif primary.endswith('.toml'):
+        kind, format = 'agent', 'codex'
+    elif primary.endswith('.md'):
+        kind, format = 'agent', 'claude_code'
+    else:
+        raise ValueError(f'Unknown component format: {primary}')
+
+    def select(path):
+        return path == primary or path in legal_files or (kind == 'skill' and within(path, root))
+
+    def entries(source, snapshot, _cache):
+        if snapshot.links:
+            raise ValueError(f'Selected component contains an archive link: {snapshot.links[0]}')
+        missing = {primary, *legal_files} - snapshot.files.keys()
+        if missing:
+            raise ValueError(f'{source["id"]} is missing required files: {sorted(missing)}')
+        data = snapshot.read(primary)
+        metadata = tomllib.loads(data.decode()) if format == 'codex' else markdown_header(data)
+        if not metadata.get('name') or not metadata.get('description'):
+            raise ValueError(f'Component lacks a name or description: {primary}')
+        assets = [snapshot.asset(path) for path in snapshot.files if path not in legal_files]
+        occupied = {PurePosixPath(file['path']).relative_to(root).parts[0].casefold() for file in assets}
+        for path in legal_files:
+            name = PurePosixPath(path).name
+            if name.casefold() in occupied:
+                raise ValueError(f'Legal file {path} conflicts with a bundle destination in {primary}: {name}')
+            assets.append(snapshot.asset(path, relative_path=name))
+            occupied.add(name.casefold())
+        notes = {'notice': config['notice']} if 'notice' in config else {}
+        yield row(source, primary, kind, config['category'], [variant(format, primary, assets, **notes)], metadata)
+
+    return select, entries
+
+
 ADAPTERS = {'agency': (lambda _path: True, agency_entries),
-            'templates': (lambda path: path == DASHBOARD or path.startswith((COMPONENTS, TEMPLATES + '/')), templates_entries),
-            'project': (lambda path: path.startswith(('.claude/', '.codex/', '.agents/')), project_entries)}
+            'templates': (lambda path: path == DASHBOARD or path.startswith((COMPONENTS, TEMPLATES + '/')), templates_entries)}
 
 
 def build(registry, previous, archives, cache, latest):
     sources, entries = [], []
     for config in registry:
         id = config['id']
-        select, adapter = ADAPTERS[config['adapter']]
+        select, adapter = project_adapter(config) if config['adapter'] == 'project' else ADAPTERS[config['adapter']]
         pin = None if latest else previous.get(id)
         ref = pin or f'refs/heads/{config["branch"]}'
         archive = archives.get(id) or fetch_archive(config['repository'], ref, cache)

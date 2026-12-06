@@ -12,5 +12,66 @@
     "repository": "davila7/claude-code-templates",
     "branch": "main",
     "adapter": "templates"
+  },
+  {
+    "id": "voltagent",
+    "name": "VoltAgent Codex Subagents",
+    "repository": "VoltAgent/awesome-codex-subagents",
+    "branch": "main",
+    "adapter": "project",
+    "path": "categories/13-llmops-evals-observability/prompt-regression-tester.toml",
+    "category": "LLM evaluations",
+    "notice": "The upstream Codex role selects a model, reasoning effort and read-only sandbox. Check that your Codex setup supports its model."
+  },
+  {
+    "id": "proflead",
+    "name": "Codex Agents Library",
+    "repository": "proflead/codex-agents-library",
+    "branch": "main",
+    "adapter": "project",
+    "path": ".codex/agents/figma_to_html.toml",
+    "category": "Frontend development",
+    "notice": "Provide a screenshot or grant access to the Figma design. The upstream Codex role specifies a model, reasoning effort and workspace-write sandbox."
+  },
+  {
+    "id": "playwright",
+    "name": "Microsoft Playwright",
+    "repository": "microsoft/playwright",
+    "branch": "main",
+    "adapter": "project",
+    "path": "examples/todomvc/.claude/agents/playwright-test-planner.md",
+    "category": "Test planning",
+    "legal_files": ["LICENSE", "NOTICE"],
+    "notice": "Install Playwright Test in your project and configure the playwright-test MCP server (npx playwright run-test-mcp-server) for your target. The planner uses its browser, planner_setup_page and planner_save_plan tools."
+  },
+  {
+    "id": "apollo",
+    "name": "Apollo GraphQL Skills",
+    "repository": "apollographql/skills",
+    "branch": "main",
+    "adapter": "project",
+    "path": "skills/rust-best-practices/SKILL.md",
+    "category": "Rust",
+    "notice": "The upstream skill requires Rust 1.70 or later and Cargo."
+  },
+  {
+    "id": "trailofbits",
+    "name": "Trail of Bits Skills",
+    "repository": "trailofbits/skills",
+    "branch": "main",
+    "adapter": "project",
+    "path": "plugins/property-based-testing/skills/property-based-testing/SKILL.md",
+    "category": "Testing",
+    "notice": "To run the tests you write, install the property-testing library for your project's language."
+  },
+  {
+    "id": "sentry",
+    "name": "Sentry Skills",
+    "repository": "getsentry/skills",
+    "branch": "main",
+    "adapter": "project",
+    "path": "skills/skill-scanner/SKILL.md",
+    "category": "Security",
+    "notice": "The bundled scanner runs with uv and Python 3.9 or later. Its inline dependency is PyYAML. Run uv against scripts/scan_skill.py inside the installed skill directory."
   }
 ]
