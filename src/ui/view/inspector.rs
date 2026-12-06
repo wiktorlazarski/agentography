@@ -19,7 +19,7 @@ impl App {
             Icon::Kind(entry.kind).draw(15, secondary),
             text(entry.kind.to_string())
                 .size(12)
-                .font(medium())
+                .font(MEDIUM)
                 .style(muted)
         ]
         .spacing(6)
@@ -51,13 +51,13 @@ impl App {
         let metadata = row![
             column![
                 text("Catalog source").size(11).style(muted),
-                text(source_name).size(14).font(medium())
+                text(source_name).size(14).font(MEDIUM)
             ]
             .spacing(4)
             .width(Fill),
             column![
                 text("Source formats").size(11).style(muted),
-                text(formats).size(14).font(medium())
+                text(formats).size(14).font(MEDIUM)
             ]
             .spacing(4)
             .width(Fill),
@@ -66,7 +66,7 @@ impl App {
         let tab = |label: &'static str, current: bool| {
             let label = text(label)
                 .size(14)
-                .font(if current { semibold() } else { ui_font() });
+                .font(if current { SEMIBOLD } else { SANS });
             let label = if current {
                 label.style(|theme| text::Style {
                     color: Some(foreground(theme)),
@@ -244,7 +244,7 @@ impl App {
         if let Some(path) = destination {
             body = body.push(
                 row![
-                    text(self.scope.label()).size(12).font(medium()),
+                    text(self.scope.label()).size(12).font(MEDIUM),
                     container(scroll_pane(mono(path).style(muted)).height(iced::Shrink))
                         .max_height(42)
                         .width(Fill),
@@ -259,7 +259,7 @@ impl App {
             );
         }
         let mut actions = row![
-            text("Target").size(12).font(medium()).style(muted),
+            text("Target").size(12).font(MEDIUM).style(muted),
             target,
             Space::new().width(Fill)
         ]
@@ -290,7 +290,7 @@ impl App {
         let title = column![
             row![
                 Icon::Kind(entry.kind).draw(15, secondary),
-                Text::new(prose(&entry.name)).size(13).font(medium())
+                Text::new(prose(&entry.name)).size(13).font(MEDIUM)
             ]
             .spacing(7)
             .align_y(Center),
@@ -304,7 +304,7 @@ impl App {
             Scope::Project
         };
         let target = text(format!("{} · {}", scope.label(), plan.target()))
-            .font(semibold())
+            .font(SEMIBOLD)
             .size(14);
         let root = mono(plan.destination_root().display().to_string()).style(muted);
         let header: View<'_> = if single {
@@ -368,7 +368,7 @@ impl App {
             let selected = options.get(index).copied();
             nav = nav.push(
                 pick_list(options, selected, |file| Message::SelectFile(file.index))
-                    .font(ui_font())
+                    .font(MONO)
                     .text_size(12)
                     .width(Fill)
                     .padding([7, 9])

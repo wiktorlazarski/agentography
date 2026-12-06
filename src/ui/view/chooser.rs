@@ -168,7 +168,7 @@ impl ProjectChooser {
         let headers = row![
             text("Folder")
                 .size(12)
-                .font(medium())
+                .font(MEDIUM)
                 .style(muted)
                 .width(Fill),
             target_heading(Target::Codex, target_width),
@@ -264,7 +264,7 @@ impl ProjectChooser {
 fn target_heading(target: Target, width: u32) -> View<'static> {
     text(target.to_string())
         .size(12)
-        .font(medium())
+        .font(MEDIUM)
         .style(muted)
         .width(width)
         .align_x(Center)

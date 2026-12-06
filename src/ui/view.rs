@@ -33,14 +33,14 @@ type View<'a> = Element<'a, Message>;
 fn heading<'a>(content: impl Into<Cow<'a, str>>, size: u32) -> Text<'a> {
     Text::new(content.into())
         .size(size)
-        .font(semibold())
+        .font(SEMIBOLD)
         .wrapping(text::Wrapping::WordOrGlyph)
 }
 
 fn mono<'a>(content: impl Into<Cow<'a, str>>) -> Text<'a> {
     Text::new(content.into())
         .size(12)
-        .font(ui_font())
+        .font(MONO)
         .wrapping(text::Wrapping::WordOrGlyph)
 }
 
@@ -49,7 +49,7 @@ fn control<'a>(
     tone: Tone,
     message: Option<Message>,
 ) -> Button<'a, Message> {
-    button(Text::new(label.into()).font(medium()).size(13))
+    button(Text::new(label.into()).font(MEDIUM).size(13))
         .padding([7, 12])
         .on_press_maybe(message)
         .style(move |t, s| tone.button(t, s))
@@ -67,7 +67,7 @@ fn icon_control<'a>(
         secondary
     };
     button(
-        row![icon.draw(16, color), text(label).font(medium()).size(13)]
+        row![icon.draw(16, color), text(label).font(MEDIUM).size(13)]
             .spacing(7)
             .align_y(Center),
     )

@@ -35,8 +35,11 @@ const ALL_TOPICS: &str = "All topics";
 
 fn settings() -> iced::Settings {
     iced::Settings {
-        default_font: style::ui_font(),
-        fonts: vec![(&include_bytes!("fonts/JetBrainsMono.ttf")[..]).into()],
+        default_font: style::SANS,
+        fonts: vec![
+            (&include_bytes!("fonts/Inter.ttf")[..]).into(),
+            (&include_bytes!("fonts/JetBrainsMono.ttf")[..]).into(),
+        ],
         ..Default::default()
     }
 }

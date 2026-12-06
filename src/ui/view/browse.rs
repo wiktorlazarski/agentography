@@ -24,7 +24,7 @@ impl App {
             },
         );
         column![
-            container(text("Component types").font(medium()).size(12).style(muted))
+            container(text("Component types").font(MEDIUM).size(12).style(muted))
                 .padding(Padding::from([0, 16]).top(23).bottom(13)),
             scroll_pane(buttons.padding([0, 8])).height(Fill)
         ]
@@ -44,7 +44,7 @@ impl App {
             row![
                 icon.draw(16, tint),
                 text(label)
-                    .font(if selected { semibold() } else { ui_font() })
+                    .font(if selected { SEMIBOLD } else { SANS })
                     .size(13)
                     .width(Fill),
                 mono(count.to_string()).size(11).style(muted)
@@ -297,7 +297,7 @@ fn labeled_facet<'a>(
     select: fn(String) -> Message,
 ) -> View<'a> {
     row![
-        text(label).size(12).font(medium()).style(muted).width(62),
+        text(label).size(12).font(MEDIUM).style(muted).width(62),
         container(facet(names, selected, select))
             .width(Fill)
             .id(label),

@@ -12,21 +12,27 @@
 
 agentography is a desktop app for browsing a bibliography of agents, skills, hooks, and other components for Codex and Claude Code. Browse by task, read the original instructions, and preview the changes before installing in a project or, for selected components, your personal configuration.
 
-## Table of contents
+<a name="table-of-contents"></a>
 
-- [Inside the catalog and install review](#inside-the-catalog-and-install-review)
-- [Install the desktop app](#install-the-desktop-app)
-- 🔎 [Find a component by task](#find-a-component-by-task)
-- [Install your first component](#install-your-first-component)
-- 🧪 [Five hands-on examples](examples/README.md)
-- [Catalog sources and updates](#catalog-sources-and-updates)
-- [Project structure](#project-structure)
-- [Contributing](#contributing)
-- [License](#license)
+## 🧭 Table of contents
+
+- [📸 Inside the catalog and install review](#inside-the-catalog-and-install-review)
+- [💻 Install the desktop app](#install-the-desktop-app)
+  - [⌨️ macOS and Linux](#macos-and-linux)
+  - [🪟 Windows](#windows)
+- [🔎 Find a component by task](#find-a-component-by-task)
+- [🧩 Install your first component](#install-your-first-component)
+  - [📦 What gets installed](#what-gets-installed)
+- [🧪 Five hands-on examples](examples/README.md)
+- [🔄 Catalog sources and updates](#catalog-sources-and-updates)
+- [📂 Project structure](#project-structure)
+- [🤝 Contributing](#contributing)
+- [⚖️ License](#license)
 
 <a name="screenshots"></a>
+<a name="inside-the-catalog-and-install-review"></a>
 
-## Inside the catalog and install review
+## 📸 Inside the catalog and install review
 
 **Find a skill by category and topic**
 
@@ -49,7 +55,9 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
   <img src="docs/screenshots/review.png" alt="Frontend Developer project review showing the absolute path for the proposed Codex TOML file and the metadata omitted during conversion">
 </picture>
 
-## Install the desktop app
+<a name="install-the-desktop-app"></a>
+
+## 💻 Install the desktop app
 
 The installer builds from source. You need Git, Rust installed via rustup, and the tools for your OS listed below. The checkout selects the pinned Rust version. [Install Rust](https://rustup.rs/)
 
@@ -65,7 +73,9 @@ On Ubuntu, install the build dependencies with this command.
 sudo apt-get install build-essential libfontconfig1-dev libwayland-dev libx11-dev libxkbcommon-dev pkg-config
 ```
 
-### macOS and Linux
+<a name="macos-and-linux"></a>
+
+### ⌨️ macOS and Linux
 
 ```bash
 git clone https://github.com/wiktorlazarski/agentography.git && cd agentography && ./install.sh
@@ -73,7 +83,9 @@ git clone https://github.com/wiktorlazarski/agentography.git && cd agentography 
 
 From an existing checkout, run `./install.sh`. On macOS, open **agentography** in Applications (or `~/Applications` if the system folder was unwritable). On Linux, search for **agentography** in your desktop launcher.
 
-### Windows
+<a name="windows"></a>
+
+### 🪟 Windows
 
 In PowerShell, clone the repository and run the installer.
 
@@ -98,7 +110,9 @@ git remote set-url origin https://github.com/wiktorlazarski/agentography.git
 
 </details>
 
-## Find a component by task
+<a name="find-a-component-by-task"></a>
+
+## 🔎 Find a component by task
 
 Browse offline by **Category** and **Topic**, or type a name into **Search components**. Choose a component type to narrow the results.
 
@@ -110,9 +124,11 @@ Browse offline by **Category** and **Topic**, or type a name into **Search compo
 
 Use **Source** to filter by publisher or **Clear filters** to start over. [Category and topic guide](docs/catalog-categories.md)
 
-In a narrow window, click a result or press **Enter** to read it. **Back to catalog** returns to your search. Open **Appearance** to switch between system, light, and dark themes. The interface uses the same JetBrainsMono Nerd Font as cmux when installed and falls back to the bundled JetBrains Mono. Zoom with **Ctrl** and **+**, **=**, or **−** (80–150%). **Ctrl + 0** restores 100%. On macOS, **Command** works too.
+In a narrow window, click a result or press **Enter** to read it. **Back to catalog** returns to your search. Open **Appearance** to switch between system, light, and dark themes. The app bundles Inter for interface text and JetBrains Mono for code and file paths. Zoom with **Ctrl** and **+**, **=**, or **−** (80–150%). **Ctrl + 0** restores 100%. On macOS, **Command** works too.
 
-## Install your first component
+<a name="install-your-first-component"></a>
+
+## 🧩 Install your first component
 
 1. Search for **Frontend Developer** and select the agent from **Agency Agents**. Read its instructions under **Documentation**. The **Source** tab links to the repository, pinned revision, and definition file.
 2. Select **Choose destination** (or **Change** if a destination is already selected).
@@ -125,7 +141,9 @@ In a narrow window, click a result or press **Enter** to read it. **Back to cata
 
 Press **F1** or open **Shortcuts** for keyboard controls. **Esc** closes the guide and returns to the same file and page.
 
-### What gets installed
+<a name="what-gets-installed"></a>
+
+### 📦 What gets installed
 
 The app prefers the target’s native format, then a portable definition, then a conversion. In a project, a portable skill goes under `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Project components can also update settings or add scripts and license files. The review flags executables and manual setup.
 
@@ -141,7 +159,9 @@ Here `~` is your home directory. If you set `CODEX_HOME`, Codex agents go in its
 
 **Review required** calls out settings or activation steps to check. **Unavailable for this target** explains a known incompatibility. For example, sandbox launchers need an external provider, and Claude Code mods use TypeScript hooks that Codex cannot load. Both explanations are available offline.
 
-## Catalog sources and updates
+<a name="catalog-sources-and-updates"></a>
+
+## 🔄 Catalog sources and updates
 
 The bundled index includes two collections and six individually selected components. To show a document or prepare an installable preview, the app downloads files from the pinned revision and checks their SHA-256 hashes. [Source registry](catalog/sources.json) · [Bundled index](catalog/index.json)
 
@@ -158,7 +178,9 @@ The bundled index includes two collections and six individually selected compone
 
 The refresh runs on the default branch every Monday at 05:23 UTC. It verifies the rebuilt index, tests component installs, and runs the Rust library tests. When the index changes, the workflow opens or updates a draft pull request containing only `catalog/index.json`. After it merges, update your checkout and rerun the desktop installer for the new catalog. [Refresh workflow](.github/workflows/refresh-catalog.yml)
 
-## Project structure
+<a name="project-structure"></a>
+
+## 📂 Project structure
 
 | Path | Purpose |
 | --- | --- |
@@ -168,7 +190,9 @@ The refresh runs on the default branch every Monday at 05:23 UTC. It verifies th
 | [`catalog/`](catalog/) and [`scripts/`](scripts/) | Source registry, generated index, and refresh tooling |
 | [`DESIGN.md`](DESIGN.md) | Desktop design reference |
 
-## Contributing
+<a name="contributing"></a>
+
+## 🤝 Contributing
 
 Run the app with `cargo run --locked`. Before opening a pull request, run the local checks. Include what you changed and how you tested it.
 
@@ -209,6 +233,8 @@ To receive weekly draft updates in a fork, enable the refresh workflow in the **
 
 </details>
 
-## License
+<a name="license"></a>
+
+## ⚖️ License
 
 agentography uses the MIT license. Third-party components and fonts keep their upstream licenses. [MIT license](LICENSE) · [Upstream licenses](catalog/UPSTREAM-LICENSES.md) · [Inter license](src/ui/fonts/Inter-OFL.txt) · [JetBrains Mono license](src/ui/fonts/JetBrainsMono-OFL.txt)
