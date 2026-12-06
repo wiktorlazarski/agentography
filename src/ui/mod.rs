@@ -1636,8 +1636,8 @@ mod tests {
 
     #[test]
     fn switching_target_discards_in_flight_preview_and_back_keeps_filters() {
-        let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
-        let _ = app.update(Message::Query("Frontend Developer".into()));
+        let mut app = catalog_app();
+        let _ = app.update(Message::Query("Widget".into()));
         let _ = app.update(Message::Kind(Kind::Agent.to_string()));
         assert!(!app.results.is_empty());
         let project = tempfile::tempdir().unwrap();
@@ -1650,7 +1650,7 @@ mod tests {
         assert!(matches!(app.stage, Stage::Details));
         assert!(app.notice.is_none());
         let _ = app.update(Message::Back);
-        assert_eq!(app.query, "Frontend Developer");
+        assert_eq!(app.query, "Widget");
         assert_eq!(app.kind, Some(Kind::Agent));
         assert_eq!(app.project.as_deref(), Some(project.path()));
     }
