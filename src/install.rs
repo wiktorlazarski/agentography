@@ -151,7 +151,7 @@ pub struct Change {
     path: PathBuf,
     before: Option<Snapshot>,
     after: Vec<u8>,
-    executable: bool,
+    requested_executable: bool,
     action: Action,
 }
 
@@ -168,8 +168,19 @@ impl Change {
         &self.after
     }
 
+    /// Reports any proposed Unix execute bit, or the source's executable flag elsewhere.
     pub fn executable(&self) -> bool {
-        self.executable
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            self.requested_executable
+                || self
+                    .before
+                    .as_ref()
+                    .is_some_and(|file| file.permissions.mode() & 0o111 != 0)
+        }
+        #[cfg(not(unix))]
+        self.requested_executable
     }
 
     pub fn action(&self) -> Action {
@@ -228,7 +239,8 @@ impl Planner {
         let action = match &before {
             None => Action::Add,
             Some(file)
-                if file.bytes == data && (!executable || is_executable(&file.permissions)) =>
+                if file.bytes == data
+                    && (!executable || satisfies_executable_request(&file.permissions)) =>
             {
                 Action::Unchanged
             }
@@ -238,7 +250,7 @@ impl Planner {
             path: path.to_path_buf(),
             before,
             after: data,
-            executable,
+            requested_executable: executable,
             action,
         });
         Ok(())
@@ -440,7 +452,7 @@ pub fn apply(plan: &Plan) -> Result<usize, InstallError> {
                 &name,
                 &change.after,
                 permissions,
-                change.executable,
+                change.requested_executable,
             )?;
             staged.push((change, name, permissions));
         }
@@ -702,7 +714,7 @@ fn stage(
     Ok(file.metadata()?.permissions())
 }
 
-fn is_executable(permissions: &Permissions) -> bool {
+fn satisfies_executable_request(permissions: &Permissions) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -732,6 +744,51 @@ mod tests {
             },
             observed: BTreeMap::new(),
             before_bytes: 0,
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preview_reports_execute_bits_preserved_by_apply() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let project = tempfile::tempdir().unwrap();
+        let mut planner = planner_at(project.path());
+        let cases = [
+            ("owner.txt", 0o700, true),
+            ("group.txt", 0o654, true),
+            ("other.txt", 0o641, true),
+            ("plain.txt", 0o644, false),
+        ];
+        for (name, mode, executable) in cases {
+            let path = project.path().join(name);
+            fs::write(&path, b"old").unwrap();
+            fs::set_permissions(&path, Permissions::from_mode(mode)).unwrap();
+            planner.write(name, b"new".to_vec(), false).unwrap();
+            let change = planner.plan.files().last().unwrap();
+            assert_eq!(change.action(), Action::Modify);
+            assert_eq!(change.executable(), executable, "{name}");
+        }
+        assert_eq!(apply(&planner.plan).unwrap(), cases.len());
+        for (name, mode, _) in cases {
+            let path = project.path().join(name);
+            assert_eq!(fs::read(&path).unwrap(), b"new");
+            assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, mode);
+        }
+    }
+
+    #[test]
+    fn new_and_repeated_installs_preview_the_requested_execute_flag() {
+        let project = tempfile::tempdir().unwrap();
+        for (action, writes) in [(Action::Add, 2), (Action::Unchanged, 0)] {
+            let mut planner = planner_at(project.path());
+            for (name, requested) in [("plain.txt", false), ("executable.txt", true)] {
+                planner.write(name, b"new".to_vec(), requested).unwrap();
+                let change = planner.plan.files().last().unwrap();
+                assert_eq!(change.action(), action);
+                assert_eq!(change.executable(), requested);
+            }
+            assert_eq!(apply(&planner.plan).unwrap(), writes);
         }
     }
 
