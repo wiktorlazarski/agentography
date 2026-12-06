@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Day bag packing list</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 3rem auto; max-width: 32rem; padding: 0 1rem; }
+    button, #pack { font: inherit; margin: 0.25rem 0.25rem 0.25rem 0; }
+    #pack { cursor: pointer; }
+    span#pack { text-decoration: underline; }
+    :focus-visible { outline: 3px solid #164ca2; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Day bag packing list</h1>
+    <p>Status: <strong id="status">Unpacked</strong></p>
+    <button type="button" id="show">Show contents</button>
+    <span id="pack">Mark as packed</span>
+    <button type="button" id="reset">Reset list</button>
+    <p id="contents" hidden>Water bottle, snack, and spare socks.</p>
+  </main>
+  <script>
+    const contents = document.querySelector("#contents");
+    const statusText = document.querySelector("#status");
+    document.querySelector("#show").addEventListener("click", () => {
+      contents.hidden = false;
+    });
+    document.querySelector("#pack").addEventListener("click", () => {
+      statusText.textContent = "Packed";
+    });
+    document.querySelector("#reset").addEventListener("click", () => {
+      statusText.textContent = "Unpacked";
+      contents.hidden = true;
+    });
+  </script>
+</body>
+</html>

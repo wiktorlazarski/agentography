@@ -15,6 +15,7 @@ Find agents, skills, hooks, and other components for Codex and Claude Code. The 
 ## Table of contents
 
 - [Install the desktop app](#install-the-desktop-app)
+- [Five hands-on examples](examples/README.md)
 - [Find a component by task](#find-a-component-by-task)
 - [Install your first component](#install-your-first-component)
 - [Catalog sources and updates](#catalog-sources-and-updates)
