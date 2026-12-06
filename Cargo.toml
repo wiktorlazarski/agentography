@@ -1,0 +1,38 @@
+[package]
+name = "engineering-agents-marketplace"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+license = "MIT"
+description = "A desktop marketplace for Codex and Claude Code project components"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:iced", "dep:open", "dep:rfd"]
+
+[[bin]]
+name = "engineering-agents-marketplace"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[dependencies]
+cap-std = "4"
+cap-tempfile = "4"
+flate2 = "1"
+iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "svg", "thread-pool", "x11", "wayland"] }
+open = { version = "5", optional = true }
+percent-encoding = "2.3"
+rfd = { version = "0.16", optional = true }
+same-file = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+sha2 = "0.10"
+tar = "0.4"
+thiserror = "2"
+toml = "0.9"
+toml_edit = "0.23"
+ureq = "2.12"
+
+[dev-dependencies]
+tempfile = "3"

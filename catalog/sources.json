@@ -1,0 +1,16 @@
+[
+  {
+    "id": "agency",
+    "name": "Agency Agents",
+    "repository": "msitarzewski/agency-agents",
+    "branch": "main",
+    "adapter": "agency"
+  },
+  {
+    "id": "claude-code-templates",
+    "name": "Claude Code Templates",
+    "repository": "davila7/claude-code-templates",
+    "branch": "main",
+    "adapter": "templates"
+  }
+]

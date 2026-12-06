@@ -1,0 +1,50 @@
+name: Refresh upstream catalog
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-upstream-catalog
+
+jobs:
+  refresh:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Refresh and verify upstream snapshots
+        run: |
+          python3 -B -m unittest discover -s scripts
+          python3 scripts/refresh_catalog.py --latest --cache-dir "$RUNNER_TEMP/marketplace-upstreams"
+          python3 scripts/refresh_catalog.py --check --cache-dir "$RUNNER_TEMP/marketplace-upstreams"
+
+      - name: Test the app against the refreshed index
+        run: cargo test --locked --no-default-features --lib
+
+      - name: Open a draft catalog update
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          add-paths: catalog/index.json
+          branch: codex/refresh-upstream-catalog
+          delete-branch: true
+          draft: true
+          sign-commits: true
+          commit-message: 'chore(catalog): refresh upstream snapshots'
+          title: 'chore(catalog): refresh upstream snapshots'
+          body: Rebuilds the bundled catalog from the latest revisions of its registered upstream repositories.
