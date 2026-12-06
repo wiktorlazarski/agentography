@@ -90,6 +90,8 @@ class CatalogTests(unittest.TestCase):
             (entry,) = build([config], {'test': REVISION}, {'test': source}, root, False)['entries']
             self.assertEqual((entry['id'], entry['name'], entry['description']),
                              ('test:' + primary, 'review', 'Check files for problems.'))
+            self.assertEqual((entry['discovery_category'], entry['discovery_topic'], entry['category']),
+                             ('Testing & review', 'Test automation', 'Testing'))
             (bundle,) = entry['variants']
             self.assertEqual((bundle['format'], bundle['notice']), ('portable', 'Install uv.'))
             self.assertEqual({item['path']: item.get('relative_path') for item in bundle['files']}, {

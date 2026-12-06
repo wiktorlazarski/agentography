@@ -15,6 +15,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import urlopen
 
+from catalog_topics import classify
+
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = 'cli-tool/components/'
@@ -147,10 +149,13 @@ def variant(format, path, files, **extra):
 
 def row(source, primary, kind, category, variants, metadata=None):
     metadata = metadata or {}
-    return {'id': f'{source["id"]}:{primary}', 'source': source['id'], 'kind': kind,
-            'category': metadata.get('category') or category,
-            'name': metadata.get('name') or PurePosixPath(primary).stem,
-            'description': brief(metadata.get('description') or ''), 'variants': variants}
+    entry = {'id': f'{source["id"]}:{primary}', 'source': source['id'], 'kind': kind,
+             'category': metadata.get('category') or category,
+             'name': metadata.get('name') or PurePosixPath(primary).stem,
+             'description': brief(metadata.get('description') or '')}
+    entry['discovery_category'], entry['discovery_topic'] = classify(entry)
+    entry['variants'] = variants
+    return entry
 
 
 def agency_entries(source, snapshot, _cache):

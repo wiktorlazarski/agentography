@@ -105,13 +105,32 @@ This page is the token summary. Install the full system (48 React components, th
 
 ## Native marketplace catalog
 
-The Iced catalog uses a dark type rail, a warm results column, and a white reading pane. Browse by component type, search by name, or narrow the results by source and category. At compact widths, the type picker replaces the rail. Result counts and format labels come from the bundled catalog.
+The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. The header mark is the only chromatic element in the interface. In both appearances its hat is crimson (`#b52838`). Its coat is black in light mode and white in dark mode. Both appearances use the silhouette from `assets/logo-under-cover.svg`.
 
-The app and launchers use the crimson hat and ink coat from `assets/logo-under-cover.svg`. The README uses the same silhouette in solid crimson from `assets/brand-mark.svg`. Use crimson for the next action, keyboard focus, and selection, with a pale tint behind a selected result. Label file actions and compatibility in words. Keep source code, paths, and file contents legible in JetBrains Mono.
+| Native role | Light | Dark |
+| --- | --- | --- |
+| Reading pane, results and header | `#ffffff` | `#000000` |
+| Type rail and code background | `#f5f5f7` | `#121214` |
+| Open menu | `#ffffff` | `#1c1c1e` |
+| Selected row | `#e8e8ed` | `#2c2c2e` |
+| Selected text in the search field | `#909096` | `#67676d` |
+| Text, primary action fill and focus indicator | `#1d1d1f` | `#f5f5f7` |
+| Text and icon on a primary action | `#ffffff` | `#000000` |
+| Secondary text and icons | `#606065` | `#a1a1a6` |
+| Pane divider | `#dedee2` | `#303033` |
+| Input and picker outline, scrollbar thumb | `#808085` | `#828287` |
 
-The native palette uses ink `#252122`, secondary text `#695f60`, a warm results surface `#f7f5f2`, and navigation charcoal `#2a2328`. A selected result uses `#fbecee` behind crimson `#b52838`. Controls have 6 px corners. Source files and previews sit on white.
+Use the type rail to navigate, then scan a flat list of results. An unframed icon and a semibold name lead each row, followed by its description and quieter source or topic. Mark the selected result with a 3 px leading bar and a neutral fill. Give the active type a filled row and a stronger label. Keep search, filters and counts above the list. Choosing a task category reveals its topics, and the Source tab preserves the original catalog category. Below 1000 px wide, a type picker replaces the rail. At 850 × 560 the list scrolls independently and the project and review actions stay within reach.
 
-File review uses the window for the project file list and its contents. Keep the chosen project, target, compatibility notes, and install action within reach. The native implementation lives in `src/ui/`. The component and CSS examples below describe the underlying design system.
+Use plain labels for inspector metadata and a 2 px underline for the active tab. Underline links embedded in prose. Use JetBrains Mono for code, paths and exact file previews. File review uses the full window and names each file action and compatibility outcome in words. Mark the selected file with the same leading bar as catalog results. Give the next action a solid, high-contrast button.
+
+Invert the highlighted menu option so keyboard and pointer users can locate it. Use a high-contrast outline for the focused search field. Keep text contrast at least 4.5:1 and essential control and state indicators at least 3:1. [Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [Control contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+
+### Project chooser
+
+Center the **Choose project** sheet over the catalog. Use the native menu surface and place the component name below the heading so long names can wrap. Give the **Project** column the available width. Show each recent folder’s name above its path in JetBrains Mono. Align **Codex** and **Claude Code** over equal-width target cells. Use the whole cell as the hit area, a ring for an available choice and a filled radio dot for the single selected destination. Give keyboard focus its own visible outline.
+
+Keep the heading, column labels and actions visible at 850 × 560 while project rows scroll. **Add project…** opens the platform folder picker and stages the chosen folder with the current target. Offer this action in the empty state. **Cancel** or Escape discards the staged choice. **Use project** returns to the inspector with that destination selected. **Review changes** opens the file preview. Load recent folders from this device so choosing a destination works offline.
 
 ## How to use this file
 

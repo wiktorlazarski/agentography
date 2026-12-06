@@ -1,68 +1,134 @@
 <p align="center">
-  <img src="assets/brand-mark.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-under-cover-dark.svg">
+    <img src="assets/logo-under-cover.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo">
+  </picture>
 </p>
 
-# Engineering Agents Marketplace
+<h1 align="center">Engineering Agents Marketplace</h1>
 
-A desktop catalog for finding and installing subagents, skills, hooks, and other components into Codex and Claude Code projects.
+Find agents, skills, hooks, and other components for Codex and Claude Code. The desktop app lets you read the upstream instructions, choose a project, and see exactly which files an install would add or change.
 
 ## Table of contents
 
-- [About](#about)
+- [Install the desktop app](#install-the-desktop-app)
+- [Find a component by task](#find-a-component-by-task)
+- [Install your first component](#install-your-first-component)
+- [Catalog sources and updates](#catalog-sources-and-updates)
 - [Screenshots](#screenshots)
-- [Quickstart](#quickstart)
 - [Project structure](#project-structure)
 - [Contributing](#contributing)
 - [License](#license)
 
-## About
+## Install the desktop app
 
-Search across eight sources, including Agency Agents and Claude Code Templates. The catalog also includes native Codex agents for prompt regression testing and Figma design implementation, Microsoft's Playwright test planner, and skills from Apollo GraphQL, Trail of Bits, and Sentry. Select a component to read its instructions, then choose a project and target to review the files and any setup it needs. [Catalog sources](catalog/sources.json)
+The installer builds the app from source. You need Git with access to this repository, Rust installed through rustup, and a native build toolchain. The checkout selects the pinned Rust version automatically. [Install Rust](https://rustup.rs/)
 
-You can search and filter the bundled catalog offline. To show a source document or prepare an installable preview, the app fetches files from the pinned revision and checks their hashes. It prefers a native definition for your target. When a conversion is needed, the review shows the result and identifies settings that need your attention.
+| Platform | Build prerequisites |
+| --- | --- |
+| macOS | Xcode Command Line Tools (`xcode-select --install`) |
+| Linux | A C/C++ toolchain and development libraries. On Ubuntu, install the packages below. The folder picker needs an XDG Desktop Portal backend for your desktop session. |
+| Windows | Windows PowerShell 5.1, the MSVC Rust toolchain, and Visual Studio Build Tools with **Desktop development with C++** |
 
-Some entries need a different runtime. For example, sandbox launchers need an external provider, and Claude Code mods use TypeScript hooks that Codex cannot load. The review explains these limits even when you’re offline.
+```bash
+sudo apt-get install build-essential libfontconfig1-dev libwayland-dev libx11-dev libxkbcommon-dev pkg-config
+```
+
+Open a terminal in the folder where you want to keep the source. The command for your platform clones the repository, enters the new `engineering-agents-marketplace` folder, and runs the installer.
+
+### macOS and Linux
+
+```bash
+git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git && cd engineering-agents-marketplace && ./install.sh
+```
+
+Already cloned the repository? Run `./install.sh` from its root folder.
+
+On macOS, open **Engineering Agents Marketplace** in Finder under **Applications** or, if that folder is unwritable, under `~/Applications`. On Linux, search for the app by name in your desktop launcher.
+
+The proposed macOS Homebrew distribution is documented in the [Homebrew publishing plan](docs/homebrew-publishing.md).
+
+### Windows
+
+Run in PowerShell.
+
+```powershell
+git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git; if ($?) { Set-Location engineering-agents-marketplace -ErrorAction Stop; powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 }
+```
+
+Already cloned the repository? Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1` from its root folder.
+
+Open **Engineering Agents Marketplace** from the Start menu.
+
+## Find a component by task
+
+You can browse without entering a search term. Choose a **Category**, then a **Topic** to narrow it down. The component type describes what you install. For example, choose **Skill** for reusable instructions or **Hook** for an action triggered by an event.
+
+| What you want to do | Component type | Category → Topic | Example |
+| --- | --- | --- | --- |
+| Review the ownership and error-handling choices in Rust code | Skill | Software development → Languages & frameworks | `rust-best-practices` |
+| Plan browser tests for a web app | Agent | Testing & review → Test automation | `playwright-test-planner` |
+| Run tests after files change | Hook | Testing & review → Test automation | `run-tests-after-changes` |
+
+Use **Source** to limit results to one publisher. **Clear filters** returns to the full catalog. [Category and topic guide](docs/catalog-categories.md)
+
+The **Appearance** control follows your system by default. Choose **Light** or **Dark** to keep that appearance when you reopen the app.
+
+## Install your first component
+
+1. Type **Frontend Developer** in **Search components** and choose the result from **Agency Agents**.
+2. Read **Documentation** for the agent’s instructions. Open **Source** to see its GitHub repository, pinned revision, and definition file. You can inspect a component before choosing a project.
+3. Select **Choose project folder**. If your project is missing from the list, select **Add project…** and pick its folder. In that project’s row, choose **Codex** or **Claude Code**, then select **Use project** to return to the component.
+4. Select **Review changes**. This agent comes as Claude Code Markdown. For Claude Code, the review shows a file under `.claude/agents/`. For Codex, it shows the converted TOML under `.codex/agents/`. Select a path to compare **Current** and **Proposed**, and read the notes for any manual setup.
+5. Select **Install changes** to apply the reviewed files. The app reports how many files it changed. If a reviewed file changed on disk, open a fresh review before installing.
+
+Open **Shortcuts** or press **F1** for keyboard controls. Press **Esc** to close the guide and return to the same file and page in your review.
+
+### What gets installed
+
+The app looks for a native definition for your target first, then a portable version, then a conversion. For example, a skill bundle goes under `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Other components can merge project settings or add companion scripts and license files. The review lists each destination and flags executable files and setup steps.
+
+An entry marked **Review required** has settings or activation steps that need your attention. **Unavailable for this target** explains why the app cannot install that entry. Sandbox launchers need an external provider, and Claude Code mods rely on TypeScript hooks that Codex cannot load. You can review these two limits offline.
+
+## Catalog sources and updates
+
+The bundled catalog covers eight GitHub repositories. The first two supply collections. Each of the remaining six supplies one selected component from the path registered in the marketplace. [Source registry](catalog/sources.json)
+
+| Upstream repository | What you can find in the marketplace |
+| --- | --- |
+| [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents) | Specialist agents for roles such as frontend development, design, and incident response. |
+| [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates) | Agents, skills, commands, hooks, MCP servers, settings, mods, plugins, loops, sandbox launchers, and project templates. |
+| [VoltAgent/awesome-codex-subagents](https://github.com/VoltAgent/awesome-codex-subagents) | `prompt-regression-tester`, a Codex agent for regression testing changes to prompts, models, and tools. |
+| [proflead/codex-agents-library](https://github.com/proflead/codex-agents-library) | `figma_to_html`, a Codex agent that turns Figma designs or screenshots into frontend code. |
+| [microsoft/playwright](https://github.com/microsoft/playwright) | `playwright-test-planner`, a Claude Code agent for planning web application tests using Playwright Test and its MCP server. |
+| [apollographql/skills](https://github.com/apollographql/skills) | `rust-best-practices`, a portable skill for writing and reviewing idiomatic Rust. |
+| [trailofbits/skills](https://github.com/trailofbits/skills) | `property-based-testing`, a portable skill for writing and reviewing property-based tests. |
+| [getsentry/skills](https://github.com/getsentry/skills) | `skill-scanner`, a portable skill with a script for checking agent skills for security issues. |
+
+Search and filters work offline. To display a source document or build an installable preview, the app downloads the files it needs from the pinned revision and verifies their SHA-256 hashes. The weekly refresh workflow checks the registered sources, verifies a rebuilt index and runs the Rust library tests. It opens a draft pull request when the index changes. After an update merges, update your checkout and rerun the desktop installer to get the new catalog. [Bundled index](catalog/index.json) · [Refresh workflow](.github/workflows/refresh-catalog.yml)
 
 ## Screenshots
 
-**Browse and read a component**
+**Find a skill by category and topic**
 
-![Marketplace catalog with a selected agent and its rendered Markdown](docs/screenshots/catalog.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark.png">
+  <img src="docs/screenshots/catalog.png" alt="The catalog filtered to skills in Testing and review and Test automation, with the selected end-to-end testing skill open">
+</picture>
+
+**Choose a project and target**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark.png">
+  <img src="docs/screenshots/choose-project.png" alt="Project chooser with one row per project and separate columns for Codex and Claude Code">
+</picture>
 
 **Review project changes before installing**
 
-![Marketplace review showing a converted Codex agent and its proposed file](docs/screenshots/review.png)
-
-## Quickstart
-
-### Installation
-
-Run the command for your platform from a checkout. The installer builds the app with its pinned Rust toolchain.
-
-| Platform | Command | Where to open it |
-| --- | --- | --- |
-| macOS | `./install.sh` | Finder → Applications, or `~/Applications` when the system folder is unwritable |
-| Linux | `./install.sh` | The desktop app launcher |
-| Windows | `powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1` | The Start menu |
-
-Build prerequisites are Rust via rustup and your platform’s native toolchain. On macOS, use the Xcode Command Line Tools. On Windows, use the MSVC Rust toolchain and Visual C++ build tools. [Install Rust](https://rustup.rs/)
-
-On Ubuntu, the build uses the packages below. The folder picker uses XDG Desktop Portal and needs a backend for your desktop session.
-
-```bash
-sudo apt-get install libfontconfig1-dev libwayland-dev libx11-dev libxkbcommon-dev pkg-config
-```
-
-### Install a component
-
-1. Search by name or filter by type, source, and category. Select a result to see its source formats, read its documentation, or inspect its pinned source.
-2. Select **Codex** or **Claude Code**, then click **Choose project folder** and pick the project that should receive the files.
-3. Click **Review changes**. Check the destination paths, compare the current and proposed contents, and read any compatibility notes.
-4. Click **Install changes**. The app reports how many files it changed. If you edited a proposed file after opening the review, open a fresh review before installing.
-
-For a first install, try **Frontend Developer** from Agency Agents. The bundled revision provides a native Claude Code definition. Selecting Codex previews a converted TOML file under `.codex/agents/`.
-
-Open **Shortcuts** or press **F1** for keyboard controls. Press **Esc** to close the guide and return to the same file and page in your review.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
+  <img src="docs/screenshots/review.png" alt="Marketplace review showing a converted Codex agent and its proposed file">
+</picture>
 
 ## Project structure
 
@@ -96,7 +162,7 @@ python3 scripts/refresh_catalog.py --latest
 python3 scripts/refresh_catalog.py --check
 ```
 
-The weekly GitHub Actions workflow refreshes the source revisions, runs the same verification script and Rust library tests, then opens a draft pull request if the index changed. Enable pull request creation under **Settings → Actions → General** for the workflow to open the draft. [Refresh workflow](.github/workflows/refresh-catalog.yml)
+For the weekly refresh workflow to open draft updates in your fork, enable pull request creation under **Settings → Actions → General**. [Refresh workflow](.github/workflows/refresh-catalog.yml)
 
 ## License
 

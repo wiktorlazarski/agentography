@@ -2,16 +2,16 @@ use std::{borrow::Cow, collections::VecDeque, sync::Arc, thread};
 
 use engineering_agents_marketplace::catalog::{Catalog, Document};
 use iced::{
-    Element, Task,
+    Element, Fill, Task,
     futures::channel::oneshot,
     padding,
-    widget::{container, markdown, rich_text, text::Span},
+    widget::{container, markdown, rich_text, scrollable, text, text::Span},
 };
 use unicode_properties::{EmojiStatus, UnicodeEmoji};
 use unicode_segmentation::UnicodeSegmentation;
 use url::Url;
 
-use super::Message;
+use super::{Message, style};
 
 fn emoji(grapheme: &str) -> bool {
     let first = grapheme.chars().next().unwrap();
@@ -65,6 +65,9 @@ fn prose_spans(text: &markdown::Text, style: markdown::Style) -> Arc<[Span<'stat
         {
             Arc::make_mut(&mut spans)[i].text = cleaned.into();
         }
+        if spans[i].link.is_some() {
+            Arc::make_mut(&mut spans)[i].underline = true;
+        }
     }
     spans
 }
@@ -113,6 +116,25 @@ impl<'a> markdown::Viewer<'a, Message> for Discovery {
         } else {
             settings.text_size.0 / 2.0
         }))
+        .into()
+    }
+
+    fn code_block(
+        &self,
+        settings: markdown::Settings,
+        _language: Option<&'a str>,
+        code: &'a str,
+        _lines: &'a [markdown::Text],
+    ) -> Element<'a, Message> {
+        let block = text(code)
+            .size(settings.code_size)
+            .font(settings.style.code_block_font)
+            .wrapping(text::Wrapping::None);
+        container(scrollable(container(block).padding(12)).direction(
+            scrollable::Direction::Horizontal(scrollable::Scrollbar::new().scroller_width(5)),
+        ))
+        .width(Fill)
+        .style(style::rail)
         .into()
     }
 
@@ -260,7 +282,7 @@ mod tests {
         else {
             panic!("expected heading, paragraph and code");
         };
-        let style = super::super::style::document_text().style;
+        let style = style::document_text(false).style;
         assert_eq!(prose_spans(heading, style)[0].text, "Guide");
         let spans = prose_spans(text, style);
         assert_eq!(
@@ -272,6 +294,7 @@ mod tests {
                 .iter()
                 .all(|s| s.link.as_deref() == Some("https://example.com/🎯"))
         );
+        assert!(spans.iter().all(|span| span.underline));
         assert_eq!(code, "🔧\n");
     }
 

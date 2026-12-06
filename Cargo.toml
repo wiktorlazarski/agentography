@@ -19,7 +19,7 @@ required-features = ["desktop"]
 cap-std = "4"
 cap-tempfile = "4"
 flate2 = "1"
-iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "svg", "markdown", "thread-pool", "x11", "wayland"] }
+iced = { version = "0.14", optional = true, default-features = false, features = ["advanced", "selector", "tiny-skia", "svg", "markdown", "thread-pool", "x11", "wayland", "linux-theme-detection"] }
 open = { version = "5", optional = true }
 percent-encoding = "2.3"
 rfd = { version = "0.16", optional = true }

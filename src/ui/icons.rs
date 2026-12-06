@@ -1,6 +1,6 @@
 use engineering_agents_marketplace::catalog::Kind;
 use iced::{
-    Color,
+    Color, Theme,
     widget::{Svg, svg},
 };
 
@@ -17,6 +17,8 @@ pub(super) enum Icon {
     Search,
     Shortcuts,
     Folder,
+    AddFolder,
+    Close,
     Review,
     Source,
     Document,
@@ -25,7 +27,7 @@ pub(super) enum Icon {
 }
 
 impl Icon {
-    pub fn draw(self, size: u32, color: Color) -> Svg<'static> {
+    pub fn draw(self, size: u32, color: fn(&Theme) -> Color) -> Svg<'static> {
         let bytes = match self {
             Self::Catalog => outline!("M3 3h7v7H3z m11 0h7v7h-7z M3 14h7v7H3z m11 0h7v7h-7z"),
             Self::Kind(Kind::Agent) => outline!(
@@ -60,6 +62,8 @@ impl Icon {
             Self::Search => outline!("M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM15 15l5 5"),
             Self::Shortcuts => outline!("M3 6h18v12H3z m3 4h1m3 0h1m3 0h1m3 0h0m-11 4h1m2 0h6"),
             Self::Folder => outline!("M3 6h6l2 3h10v10H3z"),
+            Self::AddFolder => outline!("M3 6h6l2 3h10v10H3z M9 14h6m-3-3v6"),
+            Self::Close => outline!("m6 6 12 12M18 6 6 18"),
             Self::Review => outline!("M4 12h15m-5-5 5 5-5 5"),
             Self::Source => outline!("M14 4h6v6m0-6-9 9m-1-8H5v14h14v-5"),
             Self::Next => outline!("m9 6 6 6-6 6"),
@@ -68,6 +72,8 @@ impl Icon {
         svg(svg::Handle::from_memory(bytes))
             .width(size)
             .height(size)
-            .style(move |_, _| svg::Style { color: Some(color) })
+            .style(move |theme, _| svg::Style {
+                color: Some(color(theme)),
+            })
     }
 }

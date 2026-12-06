@@ -33,10 +33,30 @@ pub struct Entry {
     pub id: String,
     pub source: String,
     pub kind: Kind,
+    /// Original category from the source, also used in installed package metadata.
     pub category: String,
+    pub discovery_category: Option<String>,
+    pub discovery_topic: Option<String>,
     pub name: String,
     pub description: String,
     pub variants: Vec<Variant>,
+}
+
+impl Entry {
+    /// Returns the browsing category, falling back to the source label for older indexes.
+    pub fn discovery_category(&self) -> &str {
+        discovery_label(self.discovery_category.as_deref()).unwrap_or(&self.category)
+    }
+
+    /// Returns the topic within this entry's assigned browsing category, if available.
+    pub fn discovery_topic(&self) -> Option<&str> {
+        discovery_label(self.discovery_category.as_deref())?;
+        discovery_label(self.discovery_topic.as_deref())
+    }
+}
+
+fn discovery_label(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|label| !label.is_empty())
 }
 
 #[derive(Debug, Deserialize)]
@@ -176,6 +196,8 @@ struct SearchRow {
     kind: Kind,
     source: String,
     category: String,
+    discovery_category: String,
+    discovery_topic: Option<String>,
 }
 
 impl SearchIndex {
@@ -186,10 +208,12 @@ impl SearchIndex {
             .map(|entry| SearchRow {
                 name: entry.name.to_lowercase(),
                 text: format!(
-                    "{} {} {} {} {} {}",
+                    "{} {} {} {} {} {} {} {}",
                     entry.name,
                     entry.description,
                     entry.category,
+                    entry.discovery_category(),
+                    entry.discovery_topic().unwrap_or_default(),
                     entry.kind,
                     entry.id,
                     catalog
@@ -200,6 +224,8 @@ impl SearchIndex {
                 kind: entry.kind,
                 source: entry.source.clone(),
                 category: entry.category.to_lowercase(),
+                discovery_category: entry.discovery_category().to_lowercase(),
+                discovery_topic: entry.discovery_topic().map(str::to_lowercase),
             })
             .collect();
         Self { rows }
@@ -210,7 +236,7 @@ impl SearchIndex {
         self.search_in_category(query, kind, source, None)
     }
 
-    /// Applies a case-insensitive category filter while preserving search relevance.
+    /// Filters by the original source category, ignoring case.
     pub fn search_in_category(
         &self,
         query: &str,
@@ -219,15 +245,45 @@ impl SearchIndex {
         category: Option<&str>,
     ) -> Vec<usize> {
         let category = category.map(str::to_lowercase);
+        self.search_rows(query, kind, source, |row| {
+            category.as_ref().is_none_or(|value| &row.category == value)
+        })
+    }
+
+    /// Filters by browsing category and optionally its exact topic, ignoring case.
+    pub fn search_in_discovery(
+        &self,
+        query: &str,
+        kind: Option<Kind>,
+        source: Option<&str>,
+        discovery: Option<(&str, Option<&str>)>,
+    ) -> Vec<usize> {
+        let discovery = discovery
+            .map(|(category, topic)| (category.to_lowercase(), topic.map(str::to_lowercase)));
+        self.search_rows(query, kind, source, |row| {
+            discovery.as_ref().is_none_or(|(category, topic)| {
+                &row.discovery_category == category
+                    && topic
+                        .as_ref()
+                        .is_none_or(|value| row.discovery_topic.as_ref() == Some(value))
+            })
+        })
+    }
+
+    fn search_rows(
+        &self,
+        query: &str,
+        kind: Option<Kind>,
+        source: Option<&str>,
+        matches_category: impl Fn(&SearchRow) -> bool,
+    ) -> Vec<usize> {
         let words: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
         let phrase = words.join(" ");
         let mut matches = [const { Vec::new() }; 3];
         for (index, row) in self.rows.iter().enumerate() {
             if kind.is_some_and(|kind| row.kind != kind)
                 || source.is_some_and(|source| row.source != source)
-                || category
-                    .as_deref()
-                    .is_some_and(|category| row.category != category)
+                || !matches_category(row)
                 || !words.iter().all(|word| row.text.contains(word))
             {
                 continue;
@@ -593,6 +649,11 @@ mod tests {
             assert!(ids.insert(&entry.id), "{}", entry.id);
             assert!(sources.contains(&entry.source), "{}", entry.id);
             assert!(!entry.variants.is_empty(), "{}", entry.id);
+            assert!(
+                entry.discovery_topic().is_some(),
+                "unclassified: {}",
+                entry.id
+            );
             for variant in &entry.variants {
                 assert!(
                     variant.repository.is_some() == variant.revision.is_some(),
@@ -618,6 +679,8 @@ mod tests {
             source: "source".into(),
             kind: Kind::Agent,
             category: "Engineering".into(),
+            discovery_category: None,
+            discovery_topic: None,
             name: name.into(),
             description: description.into(),
             variants: Vec::new(),
@@ -637,6 +700,118 @@ mod tests {
     }
 
     #[test]
+    fn discovery_combines_exact_facets_with_ranked_text_search() {
+        let entries = [
+            ("Runner", "Quality", "Automation", Kind::Agent, "first"),
+            ("Test helper", "Quality", "Automation", Kind::Agent, "first"),
+            ("Test", "Quality", "Automation", Kind::Agent, "first"),
+            ("Test", "Operations", "Automation", Kind::Agent, "first"),
+            ("Test", "Quality", "Automation tools", Kind::Agent, "first"),
+            ("Test", "Quality", "Automation", Kind::Skill, "first"),
+            ("Test", "Quality", "Automation", Kind::Agent, "second"),
+        ]
+        .map(|(name, category, topic, kind, source)| Entry {
+            id: name.into(),
+            name: name.into(),
+            description: "Test components".into(),
+            kind,
+            source: source.into(),
+            category: "Upstream".into(),
+            discovery_category: Some(category.into()),
+            discovery_topic: Some(topic.into()),
+            variants: Vec::new(),
+        });
+        let index = SearchIndex::new(&Catalog {
+            entries: entries.into(),
+            sources: Vec::new(),
+        });
+        let kind = Some(Kind::Agent);
+        let source = Some("first");
+        assert_eq!(
+            index.search_in_discovery("test", kind, source, Some(("QUALITY", Some("automation")))),
+            [2, 1, 0]
+        );
+        assert_eq!(
+            index.search_in_discovery("", kind, source, Some(("Quality", None))),
+            [0, 1, 2, 4]
+        );
+        assert_eq!(
+            index.search("quality automation", kind, source),
+            [0, 1, 2, 4]
+        );
+        assert_eq!(
+            index.search_in_category("quality automation", kind, source, Some("UPSTREAM")),
+            [0, 1, 2, 4]
+        );
+        assert!(
+            index
+                .search_in_category("", kind, source, Some("Quality"))
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn legacy_entry_can_be_browsed_under_its_source_category() {
+        let json = r#"{"id":"s:a","name":"A","kind":"agent","source":"s",
+                       "category":"Legacy","description":"An agent","variants":[]}"#;
+        let mut entry: Entry = serde_json::from_str(json).unwrap();
+        assert_eq!(entry.discovery_category(), "Legacy");
+        assert_eq!(entry.discovery_topic(), None);
+        entry.discovery_category = Some(" ".into());
+        entry.discovery_topic = Some("Orphan".into());
+        assert_eq!(entry.discovery_category(), "Legacy");
+        assert_eq!(entry.discovery_topic(), None);
+        let index = SearchIndex::new(&Catalog {
+            sources: Vec::new(),
+            entries: vec![entry],
+        });
+        assert_eq!(
+            index.search_in_discovery("", None, None, Some(("legacy", None))),
+            [0]
+        );
+        assert!(
+            index
+                .search_in_discovery("", None, None, Some(("legacy", Some("Orphan"))))
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn bundled_topics_find_components_from_upstream_collections() {
+        let catalog = Catalog::bundled().unwrap();
+        let index = SearchIndex::new(&catalog);
+        for (name, kind, family, topic, upstream) in [
+            (
+                "git-flow-status",
+                Kind::Setting,
+                "Agent tools & workflows",
+                "Terminal appearance",
+                "statusline",
+            ),
+            (
+                "run-tests-after-changes",
+                Kind::Hook,
+                "Testing & review",
+                "Test automation",
+                "post-tool",
+            ),
+        ] {
+            let results = index.search_in_discovery(
+                name,
+                Some(kind),
+                Some("claude-code-templates"),
+                Some((family, Some(topic))),
+            );
+            let first = results
+                .first()
+                .unwrap_or_else(|| panic!("missing {name} in {family} / {topic}"));
+            let entry = &catalog.entries[*first];
+            assert_eq!(entry.name, name);
+            assert_eq!(entry.category, upstream);
+        }
+    }
+
+    #[test]
     fn document_selection_uses_the_primary_then_the_nearest_readme() {
         let asset = |path: &str| Asset {
             path: path.into(),
@@ -649,6 +824,8 @@ mod tests {
             source: "source".into(),
             kind: Kind::Skill,
             category: "Testing".into(),
+            discovery_category: None,
+            discovery_topic: None,
             name: "example".into(),
             description: "Test document discovery".into(),
             variants: vec![Variant {

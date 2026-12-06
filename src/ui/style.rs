@@ -1,22 +1,15 @@
+use std::sync::LazyLock;
+
 use iced::{
     Border, Color, Font, Theme, color,
     font::Weight,
-    theme::Palette,
-    widget::{button, container, markdown, pick_list, text_input},
+    theme::{
+        Palette,
+        palette::{Extended, Pair},
+    },
+    widget::{button, container, markdown, overlay::menu, pick_list, text, text_input},
 };
 
-pub const WHITE: Color = Color::WHITE;
-pub const INK: Color = color!(0x252122);
-pub const MUTED: Color = color!(0x695f60);
-pub const RAIL: Color = color!(0xf7f5f2);
-pub const LINE: Color = color!(0xe3ddda);
-pub const EDGE: Color = color!(0xd0c8c4);
-pub const ACCENT: Color = color!(0xfbecee);
-pub const RED: Color = color!(0xb52838);
-pub const FILL_RED: Color = RED;
-pub const NAV: Color = color!(0x2a2328);
-pub const NAV_TEXT: Color = color!(0xe7dfe1);
-pub const NAV_MUTED: Color = color!(0xc2b4b8);
 pub const SANS: Font = Font::with_name("Inter");
 pub const MEDIUM: Font = Font {
     weight: Weight::Medium,
@@ -28,27 +21,90 @@ pub const SEMIBOLD: Font = Font {
 };
 pub const MONO: Font = Font::with_name("JetBrains Mono");
 
-pub fn theme() -> Theme {
-    Theme::custom(
-        "Marketplace",
-        Palette {
-            background: WHITE,
-            text: INK,
-            primary: FILL_RED,
-            danger: RED,
-            ..Palette::LIGHT
-        },
-    )
+struct Colors {
+    canvas: Color,
+    rail: Color,
+    popup: Color,
+    selected: Color,
+    selection: Color,
+    ink: Color,
+    muted: Color,
+    line: Color,
+    edge: Color,
 }
 
-pub fn document_text() -> markdown::Settings {
-    let mut style = markdown::Style::from_palette(Palette::LIGHT);
+const LIGHT: Colors = Colors {
+    canvas: Color::WHITE,
+    rail: color!(0xf5f5f7),
+    popup: Color::WHITE,
+    selected: color!(0xe8e8ed),
+    selection: color!(0x909096),
+    ink: color!(0x1d1d1f),
+    muted: color!(0x606065),
+    line: color!(0xdedee2),
+    edge: color!(0x808085),
+};
+const DARK: Colors = Colors {
+    canvas: Color::BLACK,
+    rail: color!(0x121214),
+    popup: color!(0x1c1c1e),
+    selected: color!(0x2c2c2e),
+    selection: color!(0x67676d),
+    ink: color!(0xf5f5f7),
+    muted: color!(0xa1a1a6),
+    line: color!(0x303033),
+    edge: color!(0x828287),
+};
+
+impl Colors {
+    fn theme(&self, name: &'static str) -> Theme {
+        Theme::custom_with_fn(name, self.palette(), |palette| {
+            let mut extended = Extended::generate(palette);
+            // Iced uses these pairs for scrollbar thumbs, including those inside menus and Markdown.
+            extended.background.strongest = Pair::new(self.edge, self.ink);
+            extended.primary.strong = Pair::new(self.ink, self.canvas);
+            extended
+        })
+    }
+
+    fn palette(&self) -> Palette {
+        Palette {
+            background: self.canvas,
+            text: self.ink,
+            primary: self.ink,
+            success: self.ink,
+            warning: self.ink,
+            danger: self.ink,
+        }
+    }
+}
+
+fn colors(theme: &Theme) -> &'static Colors {
+    if theme.extended_palette().is_dark {
+        &DARK
+    } else {
+        &LIGHT
+    }
+}
+
+pub fn theme(dark: bool) -> Theme {
+    static LIGHT_THEME: LazyLock<Theme> = LazyLock::new(|| LIGHT.theme("Marketplace Light"));
+    static DARK_THEME: LazyLock<Theme> = LazyLock::new(|| DARK.theme("Marketplace Dark"));
+    if dark {
+        DARK_THEME.clone()
+    } else {
+        LIGHT_THEME.clone()
+    }
+}
+
+pub fn document_text(dark: bool) -> markdown::Settings {
+    let c = if dark { &DARK } else { &LIGHT };
+    let mut style = markdown::Style::from_palette(c.palette());
     style.font = SANS;
     style.code_block_font = MONO;
     style.inline_code_font = MONO;
-    style.inline_code_highlight.background = RAIL.into();
-    style.inline_code_color = INK;
-    style.link_color = RED;
+    style.inline_code_highlight.background = c.rail.into();
+    style.inline_code_color = c.ink;
     markdown::Settings {
         h1_size: 24.into(),
         h2_size: 21.into(),
@@ -59,111 +115,181 @@ pub fn document_text() -> markdown::Settings {
     }
 }
 
-pub fn panel(bg: Color, fg: Color) -> container::Style {
-    container::Style {
-        background: Some(bg.into()),
-        text_color: Some(fg),
-        ..Default::default()
+pub fn foreground(theme: &Theme) -> Color {
+    colors(theme).ink
+}
+
+pub fn secondary(theme: &Theme) -> Color {
+    colors(theme).muted
+}
+
+pub fn inverse(theme: &Theme) -> Color {
+    colors(theme).canvas
+}
+
+pub fn muted(theme: &Theme) -> text::Style {
+    text::Style {
+        color: Some(secondary(theme)),
     }
 }
 
-pub fn surface(bg: Color, fg: Color, edge: Color, radius: f32) -> container::Style {
-    container::Style {
-        border: outline(edge, radius),
-        ..panel(bg, fg)
-    }
+pub fn canvas(theme: &Theme) -> container::Style {
+    let c = colors(theme);
+    container::background(c.canvas).color(c.ink)
 }
 
-fn outline(color: Color, radius: f32) -> Border {
-    Border {
-        radius: radius.into(),
-        width: 1.0,
-        color,
-    }
+pub fn rail(theme: &Theme) -> container::Style {
+    let c = colors(theme);
+    container::background(c.rail).color(c.ink)
+}
+
+pub fn line(theme: &Theme) -> container::Style {
+    container::background(colors(theme).line)
+}
+
+pub fn indicator(theme: &Theme) -> container::Style {
+    container::background(foreground(theme))
+}
+
+pub fn inset(theme: &Theme) -> container::Style {
+    rail(theme).border(outline(colors(theme).line))
+}
+
+pub fn chooser_scrim(theme: &Theme) -> container::Style {
+    let alpha = if theme.extended_palette().is_dark {
+        0.72
+    } else {
+        0.36
+    };
+    container::background(Color::BLACK.scale_alpha(alpha))
+}
+
+pub fn chooser_panel(theme: &Theme) -> container::Style {
+    let c = colors(theme);
+    container::background(c.popup)
+        .color(c.ink)
+        .border(outline(c.line).rounded(12))
+        .shadow(iced::Shadow {
+            color: Color::BLACK.scale_alpha(0.20),
+            offset: iced::Vector::new(0.0, 10.0),
+            blur_radius: 28.0,
+        })
+}
+
+pub fn chooser_table(theme: &Theme) -> container::Style {
+    container::Style::default().border(outline(colors(theme).line))
+}
+
+pub fn chooser_radio(theme: &Theme) -> container::Style {
+    container::Style::default().border(outline(colors(theme).edge).rounded(16))
+}
+
+pub fn chooser_focus(theme: &Theme) -> container::Style {
+    container::Style::default().border(outline(foreground(theme)).width(2).rounded(8))
+}
+
+fn outline(color: Color) -> Border {
+    Border::default().rounded(6).width(1).color(color)
 }
 
 #[derive(Clone, Copy)]
 pub enum Tone {
     Primary,
-    Light,
+    Outlined,
     Quiet,
-    List,
     Selected,
-    Link,
 }
 
 impl Tone {
-    pub fn button(self, _: &Theme, status: button::Status) -> button::Style {
+    pub fn button(self, theme: &Theme, status: button::Status) -> button::Style {
+        let c = colors(theme);
         let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
         let clear = Color::TRANSPARENT;
         let (bg, fg, edge) = match (self, status) {
-            (Self::Primary, button::Status::Disabled) => (RAIL, MUTED, EDGE),
-            (_, button::Status::Disabled) => (clear, MUTED, clear),
-            (Self::Primary, _) => (if hot { color!(0x921e2d) } else { FILL_RED }, WHITE, clear),
-            (Self::Light, _) => (if hot { RAIL } else { WHITE }, INK, EDGE),
-            (Self::Selected, _) => (ACCENT, RED, color!(0xe0b6bc)),
-            (Self::List, _) => (
-                if hot { RAIL } else { WHITE },
-                INK,
-                if hot { EDGE } else { LINE },
-            ),
-            (Self::Quiet, _) => (if hot { LINE } else { clear }, INK, clear),
-            (Self::Link, _) => (if hot { ACCENT } else { clear }, RED, clear),
+            (Self::Primary, button::Status::Disabled) => (c.selected, c.muted, clear),
+            (_, button::Status::Disabled) => (clear, c.muted, clear),
+            (Self::Primary, _) => (if hot { c.muted } else { c.ink }, c.canvas, clear),
+            (Self::Outlined, _) => (if hot { c.rail } else { c.canvas }, c.ink, c.edge),
+            (Self::Selected, _) => (c.selected, c.ink, clear),
+            (Self::Quiet, _) => (if hot { c.selected } else { clear }, c.ink, clear),
         };
         button::Style {
             background: Some(bg.into()),
             text_color: fg,
-            border: outline(edge, 6.0),
+            border: outline(edge),
             ..Default::default()
         }
     }
 }
 
-pub fn navigation(selected: bool, status: button::Status) -> button::Style {
-    let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
-    let background = match (selected, hot) {
-        (true, _) => color!(0x783341),
-        (false, true) => color!(0x43383e),
-        (false, false) => NAV,
-    };
-    button::Style {
-        background: Some(background.into()),
-        text_color: if selected { WHITE } else { NAV_TEXT },
-        border: Border::default().rounded(6),
-        ..Default::default()
-    }
-}
-
 pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
+    let c = colors(theme);
     text_input::Style {
-        background: WHITE.into(),
-        value: INK,
-        placeholder: MUTED,
-        border: outline(
-            if matches!(status, text_input::Status::Focused { .. }) {
-                RED
-            } else {
-                EDGE
-            },
-            6.0,
-        ),
-        ..text_input::default(theme, status)
+        background: c.canvas.into(),
+        value: c.ink,
+        icon: c.muted,
+        placeholder: c.muted,
+        selection: c.selection,
+        border: if matches!(status, text_input::Status::Focused { .. }) {
+            outline(c.ink).width(2)
+        } else {
+            outline(c.edge)
+        },
     }
 }
 
-pub fn select(_: &Theme, status: pick_list::Status) -> pick_list::Style {
+pub fn select(theme: &Theme, status: pick_list::Status) -> pick_list::Style {
+    let c = colors(theme);
     pick_list::Style {
-        background: WHITE.into(),
-        text_color: INK,
-        placeholder_color: MUTED,
-        handle_color: MUTED,
-        border: outline(
-            if status == pick_list::Status::Active {
-                EDGE
-            } else {
-                RED
-            },
-            6.0,
-        ),
+        background: c.canvas.into(),
+        text_color: c.ink,
+        placeholder_color: c.muted,
+        handle_color: c.muted,
+        border: outline(if status == pick_list::Status::Active {
+            c.edge
+        } else {
+            c.ink
+        }),
+    }
+}
+
+pub fn menu(theme: &Theme) -> menu::Style {
+    let c = colors(theme);
+    menu::Style {
+        background: c.popup.into(),
+        border: outline(c.edge),
+        text_color: c.ink,
+        selected_text_color: c.canvas,
+        selected_background: c.ink.into(),
+        ..menu::default(theme)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_appearances_keep_labels_controls_and_selections_distinct() {
+        for dark in [false, true] {
+            let theme = theme(dark);
+            assert_eq!(theme.extended_palette().is_dark, dark);
+            let c = colors(&theme);
+            for surface in [c.canvas, c.rail, c.selected, c.popup] {
+                assert!(surface.relative_contrast(c.ink) >= 4.5);
+                assert!(surface.relative_contrast(c.muted) >= 4.5);
+                assert!(surface.relative_contrast(c.edge) >= 3.0);
+            }
+            let scrollbar = iced::widget::scrollable::default(
+                &theme,
+                iced::widget::scrollable::Status::Active {
+                    is_horizontal_scrollbar_disabled: false,
+                    is_vertical_scrollbar_disabled: false,
+                },
+            );
+            assert_eq!(scrollbar.vertical_rail.scroller.background, c.edge.into());
+            assert!(c.selection.relative_contrast(c.canvas) >= 3.0);
+            assert!(c.selection.relative_contrast(c.ink) >= 4.5);
+        }
     }
 }

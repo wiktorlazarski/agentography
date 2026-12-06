@@ -1,0 +1,234 @@
+use std::path::PathBuf;
+
+use super::{App, Message, Target, recent_projects, view};
+use iced::{
+    Subscription, Task, event,
+    keyboard::{self, key::Named},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ChooserFocus {
+    Close,
+    Cell(usize, Target),
+    Add,
+    Cancel,
+    Confirm,
+}
+
+pub(super) struct ProjectChooser {
+    pub(super) projects: Vec<PathBuf>,
+    pub(super) selected: Option<usize>,
+    pub(super) target: Target,
+    pub(super) picking: Option<u64>,
+    pub(super) error: Option<String>,
+    pub(super) focus: ChooserFocus,
+}
+
+impl ProjectChooser {
+    pub(super) fn new(app: &App) -> Self {
+        let mut projects = app.recent_projects.clone();
+        if let Some(current) = &app.project {
+            recent_projects::remember(&mut projects, current);
+        }
+        let selected = app
+            .project
+            .as_ref()
+            .and_then(|current| projects.iter().position(|p| p == current));
+        let target = app.target;
+        let focus = if projects.is_empty() {
+            ChooserFocus::Add
+        } else {
+            ChooserFocus::Cell(selected.unwrap_or(0), target)
+        };
+        Self {
+            projects,
+            selected,
+            target,
+            focus,
+            picking: None,
+            error: None,
+        }
+    }
+
+    fn select(&mut self, row: usize, target: Target) {
+        self.selected = Some(row);
+        self.target = target;
+        self.focus = ChooserFocus::Cell(row, target);
+        self.error = None;
+    }
+
+    fn tab(&mut self, back: bool) {
+        use ChooserFocus::*;
+        let mut stops = vec![Close];
+        if !self.projects.is_empty() {
+            stops.push(Cell(self.selected.unwrap_or(0), self.target));
+        }
+        stops.extend([Add, Cancel]);
+        if self.selected.is_some() {
+            stops.push(Confirm);
+        }
+        let current = stops
+            .iter()
+            .position(|&stop| stop == self.focus)
+            .unwrap_or(0);
+        let step = if back { stops.len() - 1 } else { 1 };
+        self.focus = stops[(current + step) % stops.len()];
+    }
+
+    pub(super) fn reveal_focus(&self) -> Task<Message> {
+        if let ChooserFocus::Cell(row, target) = self.focus {
+            return view::reveal_project(row, target);
+        }
+        Task::none()
+    }
+}
+
+pub(super) fn shortcuts() -> Subscription<Message> {
+    event::listen_with(|event, _, _| {
+        let iced::Event::Keyboard(keyboard::Event::KeyPressed {
+            key,
+            modifiers,
+            repeat,
+            ..
+        }) = event
+        else {
+            return None;
+        };
+        match key.as_ref() {
+            keyboard::Key::Character(" ")
+                if !repeat && !modifiers.command() && !modifiers.alt() =>
+            {
+                Some(Message::ChooserKey(Named::Space))
+            }
+            keyboard::Key::Named(Named::Escape) => Some(Message::CancelChooser),
+            keyboard::Key::Named(Named::Tab) => Some(Message::Tab(modifiers.shift())),
+            keyboard::Key::Named(Named::Enter | Named::Space) if repeat => None,
+            keyboard::Key::Named(
+                key @ (Named::Enter
+                | Named::Space
+                | Named::ArrowLeft
+                | Named::ArrowRight
+                | Named::ArrowUp
+                | Named::ArrowDown),
+            ) if !modifiers.command() && !modifiers.alt() => Some(Message::ChooserKey(key)),
+            _ => None,
+        }
+    })
+}
+
+impl App {
+    pub(super) fn update_chooser(&mut self, message: Message) -> Task<Message> {
+        let Some(chooser) = self.chooser.as_mut() else {
+            return Task::none();
+        };
+        if let Message::Folder(request, path) = message {
+            if chooser.picking == Some(request) {
+                chooser.picking = None;
+                if let Some(path) = path {
+                    if !path.is_absolute() {
+                        chooser.error = Some("Choose an absolute project folder.".into());
+                        return Task::none();
+                    }
+                    recent_projects::remember(&mut chooser.projects, &path);
+                    chooser.select(0, chooser.target);
+                    return chooser.reveal_focus();
+                }
+            }
+            return Task::none();
+        }
+        if chooser.picking.is_some() {
+            return Task::none();
+        }
+        match message {
+            Message::AddProject => {
+                self.folder_request += 1;
+                let request = self.folder_request;
+                chooser.picking = Some(request);
+                chooser.focus = ChooserFocus::Add;
+                chooser.error = None;
+                let mut dialog = rfd::AsyncFileDialog::new().set_title("Add project folder");
+                if let Some(folder) = chooser.selected.and_then(|i| chooser.projects.get(i)) {
+                    dialog = dialog.set_directory(folder);
+                }
+                Task::perform(
+                    async move { dialog.pick_folder().await.map(|p| p.path().to_owned()) },
+                    move |p| Message::Folder(request, p),
+                )
+            }
+            Message::SelectProject(row, target) if row < chooser.projects.len() => {
+                chooser.select(row, target);
+                Task::none()
+            }
+            Message::CancelChooser | Message::Escape(_) => {
+                self.chooser = None;
+                Task::none()
+            }
+            Message::ConfirmProject => {
+                let Some(path) = chooser
+                    .selected
+                    .and_then(|i| chooser.projects.get(i))
+                    .cloned()
+                else {
+                    return Task::none();
+                };
+                if !path.is_dir() {
+                    chooser.error = Some(
+                        "This folder is unavailable. Use Add project to choose an existing folder."
+                            .into(),
+                    );
+                    return Task::none();
+                }
+                let target = chooser.target;
+                self.chooser = None;
+                recent_projects::remember(&mut self.recent_projects, &path);
+                if let Some(directory) = &self.preferences_dir
+                    && let Err(error) = recent_projects::save(directory, &path)
+                {
+                    eprintln!("Could not save recent project folders: {error}");
+                }
+                if self.project.as_ref() != Some(&path) || self.target != target {
+                    self.invalidate();
+                    self.project = Some(path);
+                    self.target = target;
+                    return self.load_document();
+                }
+                Task::none()
+            }
+            Message::Tab(back) => {
+                chooser.tab(back);
+                chooser.reveal_focus()
+            }
+            Message::ChooserKey(key) => {
+                use ChooserFocus::*;
+                let action = match (chooser.focus, key) {
+                    (Close | Cancel, Named::Enter | Named::Space) => Message::CancelChooser,
+                    (Add, Named::Enter | Named::Space) => Message::AddProject,
+                    (Confirm, Named::Enter | Named::Space) => Message::ConfirmProject,
+                    (Cell(row, target), Named::Enter)
+                        if chooser.selected == Some(row) && chooser.target == target =>
+                    {
+                        Message::ConfirmProject
+                    }
+                    (Cell(row, target), Named::Enter | Named::Space) => {
+                        Message::SelectProject(row, target)
+                    }
+                    (Cell(row, target), direction) => {
+                        let last = chooser.projects.len() - 1;
+                        let (row, target) = match direction {
+                            Named::ArrowUp => (row.saturating_sub(1), target),
+                            Named::ArrowDown => ((row + 1).min(last), target),
+                            Named::ArrowLeft => (row, Target::Codex),
+                            Named::ArrowRight => (row, Target::ClaudeCode),
+                            _ => return Task::none(),
+                        };
+                        chooser.select(row, target);
+                        return chooser.reveal_focus();
+                    }
+                    _ => return Task::none(),
+                };
+                self.update_chooser(action)
+            }
+            _ => Task::none(),
+        }
+    }
+}
