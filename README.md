@@ -1,16 +1,16 @@
 <p align="center">
-  <a href="assets/new-icon.svg#gh-light-mode-only"><img src="assets/new-icon.svg" width="104" alt="Agent Part Picker logo with three rings, one green"></a>
-  <a href="assets/new-icon-dark.svg#gh-dark-mode-only"><img src="assets/new-icon-dark.svg" width="104" alt="Agent Part Picker logo with three rings, one green"></a>
+  <a href="assets/new-logo.svg#gh-light-mode-only"><img src="assets/new-logo.svg" width="104" alt="Agentography logo with a green globe above an open book"></a>
+  <a href="assets/new-logo-dark.svg#gh-dark-mode-only"><img src="assets/new-logo-dark.svg" width="104" alt="Agentography logo with a green globe above an open book"></a>
 </p>
 
-<h1 align="center">Agent Part Picker</h1>
+<h1 align="center">Agentography</h1>
 
 <p align="center">
-  <a href="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
-  <a href="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/refresh-catalog.yml?query=branch%3Amain"><img src="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/refresh-catalog.yml/badge.svg?branch=main" alt="Upstream catalog refresh status on main"></a>
+  <a href="https://github.com/wiktorlazarski/agentography/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/wiktorlazarski/agentography/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+  <a href="https://github.com/wiktorlazarski/agentography/actions/workflows/refresh-catalog.yml?query=branch%3Amain"><img src="https://github.com/wiktorlazarski/agentography/actions/workflows/refresh-catalog.yml/badge.svg?branch=main" alt="Upstream catalog refresh status on main"></a>
 </p>
 
-Find agents, skills, hooks, and other components for Codex and Claude Code. The desktop app lets you read the upstream instructions, choose a project, and see exactly which files an install would add or change.
+Agentography is a bibliography of agents, skills, hooks, and other components for Codex and Claude Code. The desktop app lets you read the upstream instructions, choose a project, and see exactly which files an install would add or change.
 
 ## Table of contents
 
@@ -38,23 +38,23 @@ The installer builds the app from source. You need Git with access to this repos
 sudo apt-get install build-essential libfontconfig1-dev libwayland-dev libx11-dev libxkbcommon-dev pkg-config
 ```
 
-Open a terminal in the folder where you want to keep the source. The command for your platform clones the repository, enters the new `agent-part-picker` folder, and runs the installer.
+Open a terminal in the folder where you want to keep the source. The command for your platform clones the repository, enters the new `agentography` folder, and runs the installer.
 
-If you already cloned this repository as `engineering-agents-marketplace`, you can keep that folder. To update its GitHub remote, run this from the checkout:
+If you already cloned this repository as `agent-part-picker` or `engineering-agents-marketplace`, you can keep that folder. To update its GitHub remote, run this from the checkout:
 
 ```sh
-git remote set-url origin https://github.com/wiktorlazarski/agent-part-picker.git
+git remote set-url origin https://github.com/wiktorlazarski/agentography.git
 ```
 
 ### macOS and Linux
 
 ```bash
-git clone https://github.com/wiktorlazarski/agent-part-picker.git && cd agent-part-picker && ./install.sh
+git clone https://github.com/wiktorlazarski/agentography.git && cd agentography && ./install.sh
 ```
 
 Already cloned the repository? Run `./install.sh` from its root folder.
 
-On macOS, open **Agent Part Picker** in Finder under **Applications** or, if that folder is unwritable, under `~/Applications`. On Linux, search for the app by name in your desktop launcher.
+On macOS, open **Agentography** in Finder under **Applications** or, if that folder is unwritable, under `~/Applications`. On Linux, search for the app by name in your desktop launcher.
 
 The proposed macOS Homebrew distribution is documented in the [Homebrew publishing plan](docs/homebrew-publishing.md).
 
@@ -63,12 +63,12 @@ The proposed macOS Homebrew distribution is documented in the [Homebrew publishi
 Run in PowerShell.
 
 ```powershell
-git clone https://github.com/wiktorlazarski/agent-part-picker.git; if ($?) { Set-Location agent-part-picker -ErrorAction Stop; powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 }
+git clone https://github.com/wiktorlazarski/agentography.git; if ($?) { Set-Location agentography -ErrorAction Stop; powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 }
 ```
 
 Already cloned the repository? Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1` from its root folder.
 
-Open **Agent Part Picker** from the Start menu.
+Open **Agentography** from the Start menu.
 
 ## Find a component by task
 
@@ -141,7 +141,7 @@ Search and filters work offline. To display a source document or build an instal
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
-  <img src="docs/screenshots/review.png" alt="Agent Part Picker showing a converted Codex agent and its proposed file">
+  <img src="docs/screenshots/review.png" alt="Agentography showing a converted Codex agent and its proposed file">
 </picture>
 
 ## Project structure

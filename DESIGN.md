@@ -105,7 +105,7 @@ This page is the token summary. Install the full system (48 React components, th
 
 ## Native marketplace catalog
 
-The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. The header displays Relay Wheels, three rings arranged in an open triangle. The largest ring uses the brand green (`#207A73`) in both appearances. The smaller rings are navy (`#202C3D`) on light backgrounds in `assets/new-icon.svg` and light neutral on dark backgrounds in `assets/new-icon-dark.svg`. Keep controls, selections, focus indicators and status messages monochrome.
+The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. The Agentography mark shows a globe above an open book. The globe stays green (`#207A73`) in both appearances. The book is navy (`#202C3D`) on light backgrounds in `assets/new-logo.svg` and light neutral (`#F5F5F7`) on dark backgrounds in `assets/new-logo-dark.svg`. Keep controls, selections, focus indicators and status messages monochrome.
 
 | Native role | Light | Dark |
 | --- | --- | --- |

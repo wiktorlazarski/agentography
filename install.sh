@@ -4,10 +4,10 @@ set -euo pipefail
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 cd "$repo"
 
-name='Agent Part Picker'
+name=Agentography
 # Preserve the installed app's OS identity and installer lock across the rename.
 id=io.github.wiktorlazarski.engineering-agents-marketplace
-executable=agent-part-picker
+executable=agentography
 platform=$(uname -s)
 
 fail() {
@@ -181,11 +181,13 @@ fi
 committed=1
 
 if [[ "$platform" = Darwin ]]; then
-    legacy="$directory/Engineering Agents Marketplace.app"
-    if is_app_bundle "$legacy"; then
-        mv -- "$legacy" "$stage/legacy.app" ||
-            printf 'Could not retire %s. Close it and rerun install.sh.\n' "$legacy" >&2
-    fi
+    for legacy_name in 'Agent Part Picker' 'Engineering Agents Marketplace'; do
+        legacy="$directory/$legacy_name.app"
+        if is_app_bundle "$legacy"; then
+            mv -- "$legacy" "$stage/$legacy_name.app" ||
+                printf 'Could not retire %s. Close it and rerun install.sh.\n' "$legacy" >&2
+        fi
+    done
     register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
     if [[ -x "$register" ]]; then
         "$register" -f "$destination" || printf 'Open the installed app once to register it with Launch Services.\n' >&2

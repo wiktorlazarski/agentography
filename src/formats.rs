@@ -12,7 +12,7 @@ mod prompts;
 pub(crate) fn unsupported_reason(kind: Kind, target: Target) -> Option<&'static str> {
     match (kind, target) {
         (Kind::Sandbox, _) => Some(
-            "This upstream sandbox launcher requires provider access and separate runtime setup. It has no project-local install through Agent Part Picker.",
+            "This upstream sandbox launcher requires provider access and separate runtime setup. It has no project-local install through Agentography.",
         ),
         (Kind::Mod, Target::Codex) => Some(
             "Codex does not load Claude Code TypeScript function hooks. The mod needs a Codex-specific implementation.",

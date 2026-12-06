@@ -13,7 +13,7 @@ use std::{
     sync::Arc,
 };
 
-use agent_part_picker::{
+use agentography::{
     catalog::{Catalog, Kind, SearchIndex},
     install::{self, Plan, Target},
 };
@@ -63,7 +63,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         App::update,
         App::themed_view,
     )
-    .title("Agent Part Picker")
+    .title("Agentography")
     .settings(settings())
     .scale_factor(|app| f32::from(app.zoom_percent) / 100.0)
     .window(window::Settings {
@@ -807,7 +807,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agent_part_picker::catalog::{Entry, Source};
+    use agentography::catalog::{Entry, Source};
 
     pub(super) fn catalog_app() -> App {
         let sources = ["first", "second"].map(|name| Source {

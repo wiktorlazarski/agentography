@@ -1,4 +1,4 @@
-# Agent Part Picker examples
+# Agentography examples
 
 Pick a project to try in Codex or Claude Code. Each walkthrough includes a small starter project, the files to look for in the install preview, and a way to check the result.
 
@@ -13,7 +13,7 @@ Pick a project to try in Codex or Claude Code. Each walkthrough includes a small
 ## Try a walkthrough
 
 1. Copy the walkthrough’s entire `starter/` folder to a separate project folder, including hidden files. Each walkthrough gives paths relative to that copy.
-2. Open Agent Part Picker and search for the component. **Documentation** shows its upstream instructions. **Source** identifies the repository, pinned revision, and definition file. The app needs network access to fetch the pinned files.
+2. Open Agentography and search for the component. **Documentation** shows its upstream instructions. **Source** identifies the repository, pinned revision, and definition file. The app needs network access to fetch the pinned files.
 3. Select **Choose project folder** (or **Change folder**). Use **Add project…** if the copy is new, select the target in its row, then choose **Use project**.
 4. Open **Review changes**. Compare **Current** with **Proposed** and check the paths and notes in the walkthrough. Select **Install changes**, then open the copied project in the indicated coding assistant to try the prompt or action.
 

@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use agent_part_picker::{
+use agentography::{
     catalog::{Catalog, Format, Kind},
     install::{Action, Compatibility, Target, apply, preview},
 };

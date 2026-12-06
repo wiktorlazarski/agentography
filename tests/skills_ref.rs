@@ -1,6 +1,6 @@
 use std::process::Command;
 
-use agent_part_picker::{
+use agentography::{
     catalog::Catalog,
     install::{Target, apply, preview},
 };

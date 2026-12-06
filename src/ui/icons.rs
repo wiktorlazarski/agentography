@@ -1,4 +1,4 @@
-use agent_part_picker::catalog::Kind;
+use agentography::catalog::Kind;
 use iced::{
     Color, Theme,
     widget::{Svg, svg},

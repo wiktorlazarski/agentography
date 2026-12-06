@@ -54,71 +54,103 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         env:
-          EAM_INSTALL_BINARY: ${{ github.workspace }}/target/release/agent-part-picker
+          EAM_INSTALL_BINARY: ${{ github.workspace }}/target/release/agentography
           EAM_INSTALL_APPLICATIONS_DIR: ${{ runner.temp }}/eam-applications
           XDG_DATA_HOME: ${{ runner.temp }}/eam-share
         run: |
           id=io.github.wiktorlazarski.engineering-agents-marketplace
           if [[ "$RUNNER_OS" == macOS ]]; then
-            legacy="$EAM_INSTALL_APPLICATIONS_DIR/Engineering Agents Marketplace.app"
-            mkdir -p "$legacy/Contents"
-            plutil -create xml1 "$legacy/Contents/Info.plist"
-            plutil -insert CFBundleIdentifier -string "$id" "$legacy/Contents/Info.plist"
+            legacy_paths=("$EAM_INSTALL_APPLICATIONS_DIR/Agent Part Picker.app" "$EAM_INSTALL_APPLICATIONS_DIR/Engineering Agents Marketplace.app")
+            for legacy in "${legacy_paths[@]}"; do
+              mkdir -p "$legacy/Contents"
+              plutil -create xml1 "$legacy/Contents/Info.plist"
+              plutil -insert CFBundleIdentifier -string "$id" "$legacy/Contents/Info.plist"
+            done
           else
-            legacy="$XDG_DATA_HOME/$id/engineering-agents-marketplace"
+            legacy_paths=("$XDG_DATA_HOME/$id/agent-part-picker" "$XDG_DATA_HOME/$id/engineering-agents-marketplace")
             mkdir -p "$XDG_DATA_HOME/$id"
             echo "$id" > "$XDG_DATA_HOME/$id/.app-id"
-            touch "$legacy"
+            touch "${legacy_paths[@]}"
           fi
           ./install.sh
-          test ! -e "$legacy"
+          for legacy in "${legacy_paths[@]}"; do test ! -e "$legacy"; done
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            unrelated="${legacy_paths[0]}/Contents/Info.plist"
+            mkdir -p "$(dirname "$unrelated")"
+            plutil -create xml1 "$unrelated"
+            plutil -insert CFBundleIdentifier -string org.example.unrelated "$unrelated"
+          fi
           ./install.sh
           if [[ "$RUNNER_OS" == macOS ]]; then
-            bundle="$EAM_INSTALL_APPLICATIONS_DIR/Agent Part Picker.app"
+            test "$(plutil -extract CFBundleIdentifier raw "$unrelated")" = org.example.unrelated
+            bundle="$EAM_INSTALL_APPLICATIONS_DIR/Agentography.app"
             codesign --verify --strict "$bundle"
-            test "$(plutil -extract CFBundleDisplayName raw "$bundle/Contents/Info.plist")" = 'Agent Part Picker'
-            test -x "$bundle/Contents/MacOS/agent-part-picker"
+            test "$(plutil -extract CFBundleIdentifier raw "$bundle/Contents/Info.plist")" = "$id"
+            test "$(plutil -extract CFBundleDisplayName raw "$bundle/Contents/Info.plist")" = Agentography
+            test "$(plutil -extract CFBundleExecutable raw "$bundle/Contents/Info.plist")" = agentography
+            test -x "$bundle/Contents/MacOS/agentography"
             test -s "$bundle/Contents/Resources/AppIcon.icns"
           else
-            test -x "$XDG_DATA_HOME/$id/agent-part-picker"
-            grep -Fxq 'Name=Agent Part Picker' "$XDG_DATA_HOME/applications/$id.desktop"
+            test -x "$XDG_DATA_HOME/$id/agentography"
+            grep -Fxq 'Name=Agentography' "$XDG_DATA_HOME/applications/$id.desktop"
+            grep -Fxq "Exec=\"$XDG_DATA_HOME/$id/agentography\"" "$XDG_DATA_HOME/applications/$id.desktop"
           fi
 
       - name: Smoke-test app installation on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          EAM_INSTALL_BINARY: ${{ github.workspace }}/target/release/agent-part-picker.exe
+          EAM_INSTALL_BINARY: ${{ github.workspace }}/target/release/agentography.exe
           EAM_INSTALL_ROOT: ${{ runner.temp }}/eam-install
         run: |
-          $legacy = Join-Path $env:EAM_INSTALL_ROOT 'Programs\Engineering Agents Marketplace'
+          $programs = Join-Path $env:EAM_INSTALL_ROOT 'Programs'
           $menu = Join-Path $env:EAM_INSTALL_ROOT 'Start Menu'
-          [void][IO.Directory]::CreateDirectory($legacy)
           [void][IO.Directory]::CreateDirectory($menu)
-          Set-Content -LiteralPath (Join-Path $legacy '.app-id') -Value 'io.github.wiktorlazarski.engineering-agents-marketplace'
-          $legacyExe = Join-Path $legacy 'engineering-agents-marketplace.exe'
-          Copy-Item -LiteralPath $env:EAM_INSTALL_BINARY -Destination $legacyExe
-          $legacyShortcut = Join-Path $menu 'Engineering Agents Marketplace.lnk'
           $shell = New-Object -ComObject WScript.Shell
-          $link = $shell.CreateShortcut($legacyShortcut)
-          $link.TargetPath = $legacyExe
-          $link.Save()
-          $target = Join-Path $env:EAM_INSTALL_ROOT 'Programs\Agent Part Picker\agent-part-picker.exe'
-          $busy = [IO.File]::Open($legacyExe, 'Open', 'Read', 'None')
+          function New-LegacyInstall($name, $exe, $icon) {
+            $dir = Join-Path $programs $name
+            [void][IO.Directory]::CreateDirectory($dir)
+            Set-Content -LiteralPath (Join-Path $dir '.app-id') -Value 'io.github.wiktorlazarski.engineering-agents-marketplace'
+            [IO.File]::WriteAllText((Join-Path $dir $exe), 'old exe')
+            [IO.File]::WriteAllText((Join-Path $dir $icon), 'old icon')
+            $link = $shell.CreateShortcut((Join-Path $menu "$name.lnk"))
+            $link.TargetPath = Join-Path $dir $exe
+            $link.Save()
+            return $dir
+          }
+          $picker = New-LegacyInstall 'Agent Part Picker' 'agent-part-picker.exe' 'AppIcon.ico'
+          $marketplace = New-LegacyInstall 'Engineering Agents Marketplace' 'engineering-agents-marketplace.exe' 'Marketplace.ico'
+          $pickerShortcut = Join-Path $menu 'Agent Part Picker.lnk'
+          $marketplaceShortcut = Join-Path $menu 'Engineering Agents Marketplace.lnk'
+          $target = Join-Path $programs 'Agentography\agentography.exe'
+          $busy = [IO.File]::Open((Join-Path $picker 'agent-part-picker.exe'), 'Open', 'Read', 'None')
           try {
             .\install.ps1
-            if (-not (Test-Path -LiteralPath $target) -or -not (Test-Path -LiteralPath $legacyShortcut)) {
+            if (-not (Test-Path -LiteralPath $target) -or -not (Test-Path -LiteralPath $pickerShortcut)) {
               throw 'Upgrading with the previous app open did not preserve both installations.'
+            }
+            if ((Test-Path -LiteralPath $marketplace) -or (Test-Path -LiteralPath $marketplaceShortcut)) {
+              throw 'The unused older installation was left behind.'
             }
           } finally {
             $busy.Dispose()
           }
           .\install.ps1
-          if ((Test-Path -LiteralPath $legacy) -or (Test-Path -LiteralPath $legacyShortcut)) {
+          if ((Test-Path -LiteralPath $picker) -or (Test-Path -LiteralPath $pickerShortcut)) {
             throw 'The previous installation was left behind.'
           }
+
+          [void][IO.Directory]::CreateDirectory($picker)
+          $unrelated = Join-Path $picker 'notes.txt'
+          [IO.File]::WriteAllText($unrelated, 'keep')
+          $link = $shell.CreateShortcut($marketplaceShortcut)
+          $link.TargetPath = $target
+          $link.Save()
           .\install.ps1
-          $shortcut = Join-Path $menu 'Agent Part Picker.lnk'
+          if ([IO.File]::ReadAllText($unrelated) -ne 'keep' -or -not (Test-Path -LiteralPath $marketplaceShortcut)) {
+            throw 'An unrelated file or shortcut was removed.'
+          }
+          $shortcut = Join-Path $menu 'Agentography.lnk'
           $link = $shell.CreateShortcut($shortcut)
           if (-not (Test-Path -LiteralPath $shortcut) -or $link.TargetPath -ne $target -or -not (Test-Path -LiteralPath $target)) {
             throw 'The Start Menu shortcut is missing or has an invalid target.'

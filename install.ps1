@@ -6,10 +6,10 @@ if ($env:OS -ne 'Windows_NT') {
     throw 'Use this installer on Windows. macOS and Linux use install.sh.'
 }
 
-$name = 'Agent Part Picker'
+$name = 'Agentography'
 # Keep the existing install marker and lock for upgrades from the previous name.
 $id = 'io.github.wiktorlazarski.engineering-agents-marketplace'
-$binaryName = 'agent-part-picker'
+$binaryName = 'agentography'
 $executable = "$binaryName.exe"
 $applications = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs'
 $startMenu = [Environment]::GetFolderPath('Programs')
@@ -47,6 +47,34 @@ function Assert-Destination {
     }
     if ((Test-Path -LiteralPath $shortcut) -and -not (Test-AppShortcut $shortcut $target)) {
         throw "Found an unrelated application shortcut at $shortcut"
+    }
+}
+
+function Remove-LegacyInstallation($legacyName, $legacyExe, $legacyIcon) {
+    $legacyDir = Join-Path $applications $legacyName
+    $legacyShortcut = Join-Path $startMenu "$legacyName.lnk"
+    try {
+        $legacyExists = Test-Path -LiteralPath $legacyDir
+        $owned = $legacyExists -and (Test-AppDirectory $legacyDir)
+        $ownedShortcut = ($owned -or -not $legacyExists) -and (Test-Path -LiteralPath $legacyShortcut) -and
+            (Test-AppShortcut $legacyShortcut (Join-Path $legacyDir $legacyExe))
+        if ($owned) {
+            # Deleting the executable first leaves a running old installation in place.
+            [IO.File]::Delete((Join-Path $legacyDir $legacyExe))
+            [IO.File]::Delete((Join-Path $legacyDir $legacyIcon))
+            $extra = Get-ChildItem -LiteralPath $legacyDir -Force | Where-Object { $_.Name -ne '.app-id' }
+            if ($extra) {
+                Write-Warning "Extra files remain in the previous application folder at $legacyDir."
+            } else {
+                [IO.File]::Delete((Join-Path $legacyDir '.app-id'))
+                [IO.Directory]::Delete($legacyDir)
+            }
+        }
+        if ($ownedShortcut) {
+            [IO.File]::Delete($legacyShortcut)
+        }
+    } catch {
+        Write-Warning "Could not finish removing the previous installation. Close $legacyName and rerun install.ps1. $_"
     }
 }
 
@@ -107,33 +135,8 @@ try {
     if ($stagedShortcut) { [IO.File]::Move($stagedShortcut, $shortcut) }
     $committed = $true
 
-    $legacyName = 'Engineering Agents Marketplace'
-    $legacyDir = Join-Path $applications $legacyName
-    $legacyExe = 'engineering-agents-marketplace.exe'
-    $legacyShortcut = Join-Path $startMenu "$legacyName.lnk"
-    try {
-        $legacyExists = Test-Path -LiteralPath $legacyDir
-        $owned = $legacyExists -and (Test-AppDirectory $legacyDir)
-        $ownedShortcut = ($owned -or -not $legacyExists) -and (Test-Path -LiteralPath $legacyShortcut) -and
-            (Test-AppShortcut $legacyShortcut (Join-Path $legacyDir $legacyExe))
-        if ($owned) {
-            # Deleting the executable first leaves a running old installation in place.
-            [IO.File]::Delete((Join-Path $legacyDir $legacyExe))
-            [IO.File]::Delete((Join-Path $legacyDir 'Marketplace.ico'))
-            $extra = Get-ChildItem -LiteralPath $legacyDir -Force | Where-Object { $_.Name -ne '.app-id' }
-            if ($extra) {
-                Write-Warning "Extra files remain in the previous application folder at $legacyDir."
-            } else {
-                [IO.File]::Delete((Join-Path $legacyDir '.app-id'))
-                [IO.Directory]::Delete($legacyDir)
-            }
-        }
-        if ($ownedShortcut) {
-            [IO.File]::Delete($legacyShortcut)
-        }
-    } catch {
-        Write-Warning "Could not finish removing the previous installation. Close $legacyName and rerun install.ps1. $_"
-    }
+    Remove-LegacyInstallation 'Agent Part Picker' 'agent-part-picker.exe' 'AppIcon.ico'
+    Remove-LegacyInstallation 'Engineering Agents Marketplace' 'engineering-agents-marketplace.exe' 'Marketplace.ico'
     Write-Output "Installed $destination"
 } finally {
     $preserveStage = $false

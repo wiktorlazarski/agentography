@@ -6,7 +6,7 @@ pub(super) use chooser::reveal_project;
 
 use std::{borrow::Cow, fmt::Write, path::Path};
 
-use agent_part_picker::{
+use agentography::{
     catalog::Entry,
     install::{Action, Change, Plan, Target},
 };
@@ -176,9 +176,9 @@ impl App {
         let show_detail = self.show_component && component.is_some();
         let review = matches!(self.stage, Stage::Review { .. });
         let logo_bytes: &[u8] = if self.is_dark() {
-            include_bytes!("../../assets/new-icon-dark.svg")
+            include_bytes!("../../assets/new-logo-dark.svg")
         } else {
-            include_bytes!("../../assets/new-icon.svg")
+            include_bytes!("../../assets/new-logo.svg")
         };
         let mut header = row![
             svg(svg::Handle::from_memory(logo_bytes))
@@ -194,10 +194,8 @@ impl App {
                 Tone::Quiet,
                 Some(Message::ShowCatalog),
             ));
-        } else if single {
-            header = header.push(heading("Part Picker", 18));
         } else {
-            header = header.push(heading("Agent Part Picker", 19));
+            header = header.push(heading("Agentography", if single { 18 } else { 19 }));
         }
         header = header.push(Space::new().width(Fill));
         if !single {
@@ -431,7 +429,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let selected = &app.catalog.entries[app.results[app.selected]];
         let plan =
-            agent_part_picker::install::preview(&app.catalog, selected, project.path(), app.target)
+            agentography::install::preview(&app.catalog, selected, project.path(), app.target)
                 .unwrap();
         app.stage = Stage::Review {
             plan: std::sync::Arc::new(plan),

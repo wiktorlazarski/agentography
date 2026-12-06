@@ -1,4 +1,4 @@
-use agent_part_picker::catalog::Kind;
+use agentography::catalog::Kind;
 use iced::widget::column;
 use unicode_segmentation::UnicodeSegmentation;
 

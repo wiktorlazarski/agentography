@@ -1,5 +1,5 @@
 [package]
-name = "agent-part-picker"
+name = "agentography"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.94"
@@ -11,7 +11,7 @@ default = ["desktop"]
 desktop = ["dep:iced", "dep:open", "dep:rfd", "dep:unicode-properties", "dep:unicode-segmentation", "dep:url"]
 
 [[bin]]
-name = "agent-part-picker"
+name = "agentography"
 path = "src/main.rs"
 required-features = ["desktop"]
 
