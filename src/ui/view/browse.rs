@@ -1,5 +1,10 @@
 use agentography::catalog::Kind;
-use iced::widget::column;
+use iced::{
+    Event, Length, Rectangle, Renderer, Size, Theme,
+    advanced::{Clipboard, Layout, Shell, Widget, layout, mouse, renderer, widget::Tree},
+    touch,
+    widget::column,
+};
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::*;
@@ -83,7 +88,10 @@ impl App {
             .style(style::search);
         let search = stack![
             input,
-            container(Icon::Search.draw(17, secondary)).padding([9, 11])
+            container(Icon::Search.draw(17, secondary)).padding([9, 11]),
+            Element::new(SearchPress {
+                previewing: matches!(self.stage, Stage::Previewing),
+            })
         ];
         let mut filters = column![labeled_facet(
             "Category",
@@ -214,6 +222,57 @@ impl App {
                 .on_press(Message::OpenComponent(i)),
             i == self.selected,
         )
+    }
+}
+
+// Observe the press before the input captures it and places the caret.
+struct SearchPress {
+    previewing: bool,
+}
+
+impl Widget<Message, Theme, Renderer> for SearchPress {
+    fn size(&self) -> Size<Length> {
+        Size::new(Fill, Fill)
+    }
+
+    fn layout(&mut self, _: &mut Tree, _: &Renderer, limits: &layout::Limits) -> layout::Node {
+        layout::atomic(limits, Fill, Fill)
+    }
+
+    fn draw(
+        &self,
+        _: &Tree,
+        _: &mut Renderer,
+        _: &Theme,
+        _: &renderer::Style,
+        _: Layout<'_>,
+        _: mouse::Cursor,
+        _: &Rectangle,
+    ) {
+    }
+
+    fn update(
+        &mut self,
+        _: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        _: &Renderer,
+        _: &mut dyn Clipboard,
+        shell: &mut Shell<'_, Message>,
+        viewport: &Rectangle,
+    ) {
+        if self.previewing
+            && matches!(
+                event,
+                Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                    | Event::Touch(touch::Event::FingerPressed { .. })
+            )
+            && cursor.is_over(layout.bounds())
+            && cursor.is_over(*viewport)
+        {
+            shell.publish(Message::SearchPressed);
+        }
     }
 }
 

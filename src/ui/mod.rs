@@ -189,6 +189,7 @@ enum Message {
     Back,
     OpenSource(SourceLink),
     LinkOpened(u64, Result<(), String>),
+    SearchPressed,
     FocusSearch,
     Tab(bool),
     Shortcuts,
@@ -406,12 +407,17 @@ impl App {
         } else {
             self.reveal_selection()
         };
-        if self.results.get(self.selected).copied() == previous {
+        if self.results.get(self.selected).copied() != previous {
+            self.show_sources = false;
+        } else if !matches!(self.stage, Stage::Previewing) {
             return reveal;
         }
+        self.return_to_details(reveal)
+    }
+
+    fn return_to_details(&mut self, navigation: Task<Message>) -> Task<Message> {
         self.invalidate();
-        self.show_sources = false;
-        Task::batch([reveal, top("detail"), self.load_document()])
+        Task::batch([navigation, top("detail"), self.load_document()])
     }
 
     fn load_document(&mut self) -> Task<Message> {
@@ -574,9 +580,21 @@ impl App {
             {
                 self.show_component = self.results.get(self.selected).is_some();
             }
-            Message::ShowCatalog => {
+            Message::SearchPressed if matches!(self.stage, Stage::Previewing) => {
                 self.show_component = false;
-                return self.reveal_selection();
+                return self.return_to_details(Task::none());
+            }
+            Message::ShowCatalog | Message::FocusSearch => {
+                self.show_component = false;
+                let navigation = if matches!(message, Message::FocusSearch) {
+                    Task::batch([top("results"), operation::focus("search")])
+                } else {
+                    self.reveal_selection()
+                };
+                if matches!(self.stage, Stage::Previewing | Stage::Review { .. }) {
+                    return self.return_to_details(navigation);
+                }
+                return navigation;
             }
             Message::WindowResized => return self.reveal_selection(),
             Message::Move(offset) => {
@@ -771,15 +789,6 @@ impl App {
             }
             Message::LinkOpened(generation, Err(error)) if generation == self.generation => {
                 self.notice = Some(format!("Could not open the upstream link. {error}"))
-            }
-            Message::FocusSearch => {
-                self.show_component = false;
-                let focus = Task::batch([top("results"), operation::focus("search")]);
-                if matches!(self.stage, Stage::Review { .. }) {
-                    self.invalidate();
-                    return Task::batch([focus, top("detail"), self.load_document()]);
-                }
-                return focus;
             }
             Message::Tab(true) => return operation::focus_previous(),
             Message::Tab(false) => return operation::focus_next(),
@@ -1341,6 +1350,131 @@ mod tests {
         let _ = app.update(Message::CancelChooser);
         let _ = app.update(Message::Previewed(previous, Err("late result".into())));
         assert!(matches!(app.stage, Stage::Details) && app.notice.is_none());
+    }
+
+    #[test]
+    fn returning_to_the_catalog_discards_pending_preview_results() {
+        let project = tempfile::tempdir().unwrap();
+        for navigation in [
+            Message::ShowCatalog,
+            Message::FocusSearch,
+            Message::Category("Development".into()),
+        ] {
+            let mut app = catalog_app();
+            let _ = app.update(Message::Query("widget".into()));
+            let _ = app.update(Message::OpenComponent(1));
+            let selected = app.results[app.selected];
+            app.project = Some(project.path().to_owned());
+            let _ = app.update(Message::Preview);
+            assert!(matches!(app.stage, Stage::Previewing));
+            let request = app.generation;
+            let plan = install::preview(
+                &app.catalog,
+                &app.catalog.entries[selected],
+                project.path(),
+                app.target,
+            )
+            .unwrap();
+
+            let _ = app.update(navigation);
+            assert_ne!(app.generation, request);
+            for result in [Ok(Arc::new(plan)), Err("late failure".into())] {
+                let _ = app.update(Message::Previewed(request, result));
+                assert!(matches!(app.stage, Stage::Details));
+                assert!(app.notice.is_none());
+                assert!(!app.show_component);
+                assert_eq!(app.update(Message::Install).units(), 0);
+            }
+            assert_eq!(app.query, "widget");
+            assert_eq!(app.results[app.selected], selected);
+            assert_eq!(app.project.as_deref(), Some(project.path()));
+        }
+    }
+
+    #[test]
+    fn pressing_or_editing_search_discards_the_pending_preview() -> Result<(), iced_test::Error> {
+        use iced::{Event, mouse};
+        use iced_test::{Simulator, selector::id};
+
+        let project = tempfile::tempdir().unwrap();
+        for edit in [false, true] {
+            let mut app = catalog_app();
+            let _ = app.update(Message::Query("widget".into()));
+            let _ = app.update(Message::Sources);
+            let selected = app.results[app.selected];
+            app.project = Some(project.path().to_owned());
+            let _ = app.update(Message::Preview);
+            let request = app.generation;
+            let plan = install::preview(
+                &app.catalog,
+                &app.catalog.entries[selected],
+                project.path(),
+                app.target,
+            )
+            .unwrap();
+
+            if edit {
+                let _ = app.update(Message::Query("widget ".into()));
+            } else {
+                let mut ui = Simulator::with_size(settings(), Size::new(1000.0, 700.0), app.view());
+                let field = ui.find(id("search"))?.bounds();
+                ui.point_at(field.center());
+                ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+                    mouse::Button::Left,
+                ))]);
+                for message in ui.into_messages() {
+                    let _ = app.update(message);
+                }
+            }
+            for result in [Ok(Arc::new(plan)), Err("late failure".into())] {
+                let _ = app.update(Message::Previewed(request, result));
+                assert!(matches!(app.stage, Stage::Details));
+                assert!(app.notice.is_none());
+            }
+            assert_eq!(app.query, if edit { "widget " } else { "widget" });
+            assert_eq!(app.generation, request + 1);
+            assert_eq!(app.results[app.selected], selected);
+            assert!(app.show_sources);
+            assert!(!app.show_component);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn search_clicks_and_drags_keep_the_native_caret_while_typing() -> Result<(), iced_test::Error>
+    {
+        use iced::{Event, Point, mouse};
+        use iced_test::{Simulator, selector::id};
+
+        for previewing in [false, true] {
+            for drag in [false, true] {
+                let mut app = catalog_app();
+                let _ = app.update(Message::Query("widget".into()));
+                if previewing {
+                    app.stage = Stage::Previewing;
+                }
+                let mut ui = Simulator::with_size(settings(), Size::new(1000.0, 700.0), app.view());
+                let field = ui.find(id("search"))?.bounds();
+                ui.point_at(Point::new(field.x + 2.0, field.center_y()));
+                ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+                    mouse::Button::Left,
+                ))]);
+                if drag {
+                    let position = field.center();
+                    ui.point_at(position);
+                    ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position })]);
+                }
+                ui.simulate([Event::Mouse(mouse::Event::ButtonReleased(
+                    mouse::Button::Left,
+                ))]);
+                ui.typewrite("abc");
+                for message in ui.into_messages() {
+                    let _ = app.update(message);
+                }
+                assert_eq!(app.query, if drag { "abc" } else { "abcwidget" });
+            }
+        }
+        Ok(())
     }
 
     #[test]

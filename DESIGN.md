@@ -105,7 +105,9 @@ This page is the token summary. Install the full system (48 React components, th
 
 ## Native marketplace catalog
 
-The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. Spell `agentography` in lowercase wherever the name appears. The mark shows a globe above an open book. The globe stays green (`#207A73`) in both appearances. The book is navy (`#202C3D`) on light backgrounds in `assets/new-logo.svg` and light neutral (`#F5F5F7`) on dark backgrounds in `assets/new-logo-dark.svg`. Keep controls, selections, focus indicators and status messages monochrome.
+The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. Spell `agentography` in lowercase wherever the name appears. Keep controls, selections, focus indicators and status messages monochrome.
+
+Use the Under Cover figure from `assets/logo-under-cover.svg` in the header and README. Its tilted hat brim is green (`#207A73`), and its field coat is navy (`#202C3D`). On dark surfaces, use `assets/logo-under-cover-dark.svg` with the same brim and a light coat (`#F5F5F7`). Window and launcher icons place the light-surface mark on a rounded, light-neutral tile so the coat stays visible against desktop backgrounds.
 
 | Native role | Light | Dark |
 | --- | --- | --- |
@@ -122,7 +124,7 @@ The Iced desktop app uses the following palette in place of the web accent, stat
 
 Use the type rail to navigate, then scan a flat list of results. An unframed icon and a semibold name lead each row, followed by its description and quieter source or topic. Mark the selected result with a 3 px leading bar and a neutral fill. Give the active type a filled row and a stronger label. Keep search, filters and counts above the list. Choosing a task category reveals its topics, and the Source tab preserves the original catalog category. Below 1000 px wide, a type picker replaces the rail. When the list and inspector no longer fit side by side, show one pane at a time. Opening a result shows its details, and returning to the list preserves the search and selection. Base these layouts on the space available after zoom so larger text gets the same treatment as a smaller window.
 
-Use plain labels for inspector metadata and a 2 px underline for the active tab. Underline links embedded in prose. Use JetBrains Mono for code, paths and exact file previews. File review uses the full window and names each file action and compatibility outcome in words. Mark the selected file with the same leading bar as catalog results. Give the next action a solid, high-contrast button.
+Use plain labels for inspector metadata and a 2 px underline for the active tab. Underline links embedded in prose. Use JetBrains Mono for code, paths and exact file previews. File review uses the full window and names each file action and compatibility outcome in words. Mark the selected file with the same leading bar as catalog results. Give the next action a solid, high-contrast button. While a review is being prepared, returning to the catalog or focusing search cancels that review. Keep the catalog visible when the previous request finishes.
 
 Invert the highlighted menu option so keyboard and pointer users can locate it. Use a high-contrast outline for the focused search field. Keep text contrast at least 4.5:1 and essential control and state indicators at least 3:1. [Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [Control contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 
@@ -130,7 +132,7 @@ Invert the highlighted menu option so keyboard and pointer users can locate it. 
 
 Center the **Choose project** sheet over the catalog. Use the native menu surface and place the component name below the heading so long names can wrap. Give the **Project** column the available width. Show each recent folder’s name above its path in JetBrains Mono. Align **Codex** and **Claude Code** over equal-width target cells. Use the whole cell as the hit area, a ring for an available choice and a filled radio dot for the single selected destination. Give keyboard focus its own visible outline.
 
-Keep the heading, column labels and actions visible at 850 × 560 while project rows scroll. **Add project…** opens the platform folder picker and stages the chosen folder with the current target. Offer this action in the empty state. **Cancel** or Escape discards the staged choice. **Use project** returns to the inspector with that destination selected. **Review changes** opens the file preview. Load recent folders from this device so choosing a destination works offline.
+Keep the heading, column labels and actions visible at 850 × 560 while project rows scroll. **Add project…** opens the platform folder picker and stages the chosen folder with the current target. When there are no recent projects, give **Add project…** the primary button style and initial keyboard focus. After a folder is staged, make **Use project** the primary action. **Cancel** or Escape discards the staged choice. **Use project** returns to the inspector with that destination selected. **Review changes** opens the file preview. Load recent folders from this device so choosing a destination works offline.
 
 ## How to use this file
 
