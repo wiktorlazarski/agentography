@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::catalog::{Entry, Format, Kind, LoadedFile, Variant};
 use crate::install::{InstallError, Planner, Target};
@@ -75,6 +75,18 @@ fn asset_relative<'a>(file: &'a LoadedFile, root: &Path) -> Result<&'a Path, Ins
     })
 }
 
+fn legal_filename(path: &Path) -> Option<&str> {
+    if path.components().count() != 1 {
+        return None;
+    }
+    let name = path.to_str()?;
+    let stem = name.split('.').next()?;
+    ["LICENSE", "LICENCE", "NOTICE", "COPYING"]
+        .iter()
+        .any(|candidate| stem.eq_ignore_ascii_case(candidate))
+        .then_some(name)
+}
+
 fn render_agent(
     planner: &mut Planner,
     format: Format,
@@ -82,12 +94,12 @@ fn render_agent(
     files: &[LoadedFile],
     target: Target,
 ) -> Result<(), InstallError> {
-    let root = match target {
-        Target::ClaudeCode => ".claude/agents",
-        Target::Codex => ".codex/agents",
-    };
+    let root = Path::new(match target {
+        Target::ClaudeCode => ".claude",
+        Target::Codex => ".codex",
+    });
     let source_path = Path::new(&file.path);
-    let mut path = PathBuf::from(root).join(
+    let mut path = root.join("agents").join(
         source_path
             .file_name()
             .ok_or_else(|| InstallError::message("Agent definition is missing a filename."))?,
@@ -203,28 +215,31 @@ fn render_agent(
         }
     };
     if files.iter().any(|asset| asset.path != file.path) {
-        let scripts =
-            Path::new(match target {
-                Target::ClaudeCode => ".claude/scripts",
-                Target::Codex => ".codex/scripts",
-            })
-            .join(path.file_stem().ok_or_else(|| {
-                InstallError::message("Agent definition is missing a filename stem.")
-            })?);
+        let stem = path
+            .file_stem()
+            .ok_or_else(|| InstallError::message("Agent definition is missing a filename stem."))?;
+        let scripts = root.join("scripts").join(stem);
+        let licenses = root.join("licenses").join(stem);
+        let mut has_scripts = false;
         let upstream_root = source_path.parent().ok_or_else(|| {
             InstallError::message("Agent definition is missing an upstream directory.")
         })?;
         for asset in files.iter().filter(|asset| asset.path != file.path) {
-            planner.write(
-                scripts.join(asset_relative(asset, upstream_root)?),
-                asset.data.clone(),
-                asset.executable,
-            )?;
+            let relative = asset_relative(asset, upstream_root)?;
+            let destination = if !asset.executable && legal_filename(relative).is_some() {
+                licenses.join(relative)
+            } else {
+                has_scripts = true;
+                scripts.join(relative)
+            };
+            planner.write(destination, asset.data.clone(), asset.executable)?;
         }
-        planner.manual(format!(
-            "Update this agent's machine-specific paths to use the companion files under {}.",
-            scripts.display()
-        ));
+        if has_scripts {
+            planner.manual(format!(
+                "Update this agent's machine-specific paths to use the companion files under {}.",
+                scripts.display()
+            ));
+        }
     }
     planner.write(path, bytes, false)
 }

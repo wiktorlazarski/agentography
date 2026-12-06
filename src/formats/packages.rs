@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use crate::catalog::{Entry, Format, Kind, LoadedFile, Variant};
 use crate::install::{InstallError, Planner, Target};
 
-use super::{asset_relative, config, markdown, prompts, render_agent};
+use super::{asset_relative, config, legal_filename, markdown, prompts, render_agent};
 
 const CODEX_MARKETPLACE: &str = ".agents/plugins/marketplace.json";
 const CLAUDE_PLUGIN_MANIFEST: &str = ".claude-plugin/plugin.json";
@@ -302,18 +302,10 @@ fn inherited_legal_files(
     for file in package_files {
         let Some(name) = asset_relative(file, package_root)
             .ok()
-            .filter(|path| path.components().count() == 1)
-            .and_then(Path::to_str)
+            .and_then(legal_filename)
         else {
             continue;
         };
-        let name_stem = name.split('.').next().unwrap_or(name);
-        if !["LICENSE", "LICENCE", "NOTICE", "COPYING"]
-            .iter()
-            .any(|stem| name_stem.eq_ignore_ascii_case(stem))
-        {
-            continue;
-        }
         let existing = skill_files.iter().find(|candidate| {
             asset_relative(candidate, skill_root)
                 .ok()

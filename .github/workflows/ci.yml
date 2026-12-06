@@ -40,6 +40,13 @@ jobs:
       - name: Test
         run: cargo test --locked --all-targets
 
+      - name: Validate an installed portable skill with skills-ref
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/skills-ref"
+          "$RUNNER_TEMP/skills-ref/bin/pip" install 'skills-ref @ https://codeload.github.com/agentskills/agentskills/tar.gz/83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref'
+          PATH="$RUNNER_TEMP/skills-ref/bin:$PATH" cargo test --locked --test skills_ref -- --ignored
+
       - name: Build desktop binary
         run: cargo build --release --locked
 
@@ -94,3 +101,12 @@ jobs:
 
       - name: Test catalog generator
         run: python3 -B -m unittest discover -s scripts
+
+      - name: Lint GitHub Actions workflows
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz' | sha256sum --check
+          tar -xzf actionlint.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint"

@@ -11,6 +11,42 @@
       "name": "Claude Code Templates",
       "repository": "davila7/claude-code-templates",
       "revision": "28ca40e4858b33fd711d7765e0ea174e3d1e6f7c"
+    },
+    {
+      "id": "voltagent",
+      "name": "VoltAgent Codex Subagents",
+      "repository": "VoltAgent/awesome-codex-subagents",
+      "revision": "9abe3279a0aa4ee518381af800ca1062398f5433"
+    },
+    {
+      "id": "proflead",
+      "name": "Codex Agents Library",
+      "repository": "proflead/codex-agents-library",
+      "revision": "ab1fbbbf45a578b736b83bcd45dbb82bf6b06aaf"
+    },
+    {
+      "id": "playwright",
+      "name": "Microsoft Playwright",
+      "repository": "microsoft/playwright",
+      "revision": "2cfa0bc6777a4b385a39d02c398738c850f03602"
+    },
+    {
+      "id": "apollo",
+      "name": "Apollo GraphQL Skills",
+      "repository": "apollographql/skills",
+      "revision": "02e1fc572a830921a7109d34b566289d05117389"
+    },
+    {
+      "id": "trailofbits",
+      "name": "Trail of Bits Skills",
+      "repository": "trailofbits/skills",
+      "revision": "149d7b21f4067765b82e67029730b42d228ef4b4"
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry Skills",
+      "repository": "getsentry/skills",
+      "revision": "a582c51ee29d0f35e6ac321340796f77d43da733"
     }
   ],
   "entries": [
@@ -9422,7 +9458,7 @@
       "kind": "agent",
       "category": "Healthcare",
       "name": "Clinical Evidence Agent",
-      "description": "Evidence standards and clinical credibility framework for AI agents",
+      "description": "Evidence standards and clinical credibility framework for AI agents operating in healthcare contexts. Defines how to distinguish validated from unvalidated clinical claims, how to write for both peer review and investor audiences from the same evidence base, and how to frame clinical decision support without claiming diagnostic authority.",
       "variants": [
         {
           "format": "claude_code",
@@ -25169,6 +25205,34 @@
       ]
     },
     {
+      "id": "proflead:.codex/agents/figma_to_html.toml",
+      "source": "proflead",
+      "kind": "agent",
+      "category": "Frontend development",
+      "name": "figma_to_html",
+      "description": "Use when you need to convert Figma designs or screenshots into accessible HTML, CSS, React, and design tokens.",
+      "variants": [
+        {
+          "format": "codex",
+          "path": ".codex/agents/figma_to_html.toml",
+          "files": [
+            {
+              "path": ".codex/agents/figma_to_html.toml",
+              "sha256": "e39c9ca67dbb708f1bfa39dd17918d8b0999774d097a0fd02efbe14438427427",
+              "executable": false
+            },
+            {
+              "path": "LICENSE",
+              "sha256": "bb28297b788601a32127b0539f9d197d47eac2124f725b821ff2eb7ec62a4631",
+              "executable": false,
+              "relative_path": "LICENSE"
+            }
+          ],
+          "notice": "Provide a screenshot or grant access to the Figma design. The upstream Codex role specifies a model, reasoning effort and workspace-write sandbox."
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/skills/creative-design/figmamcp/SKILL.md",
       "source": "claude-code-templates",
       "kind": "skill",
@@ -32016,7 +32080,7 @@
       "kind": "agent",
       "category": "Healthcare",
       "name": "Healthcare Innovation Strategist",
-      "description": "Strategic narrative architect for healthcare founders operating at",
+      "description": "Strategic narrative architect for healthcare founders operating at the intersection of clinical credibility, healthcare finance, and complex deployment contexts. Maintains narrative coherence across investor, regulatory, sovereign, and clinical audiences. Built for founders who need to translate complex clinical and financial realities into language that moves capital, changes policy, and builds trust with doctors and patients simultaneously.",
       "variants": [
         {
           "format": "claude_code",
@@ -53455,6 +53519,40 @@
       ]
     },
     {
+      "id": "playwright:examples/todomvc/.claude/agents/playwright-test-planner.md",
+      "source": "playwright",
+      "kind": "agent",
+      "category": "Test planning",
+      "name": "playwright-test-planner",
+      "description": "Use this agent when you need to create comprehensive test plan for a web application or website",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "examples/todomvc/.claude/agents/playwright-test-planner.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "NOTICE",
+              "sha256": "6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d",
+              "executable": false,
+              "relative_path": "NOTICE"
+            },
+            {
+              "path": "examples/todomvc/.claude/agents/playwright-test-planner.md",
+              "sha256": "fe875b460221a01a00ba161db319d562021ebc46c66b090acda3e6e55bea6b9c",
+              "executable": false
+            }
+          ],
+          "notice": "Install Playwright Test in your project and configure the playwright-test MCP server (npx playwright run-test-mcp-server) for your target. The planner uses its browser, planner_setup_page and planner_save_plan tools."
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/agents/development-tools/playwright-tester.md",
       "source": "claude-code-templates",
       "kind": "agent",
@@ -57602,6 +57700,102 @@
               "executable": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "voltagent:categories/13-llmops-evals-observability/prompt-regression-tester.toml",
+      "source": "voltagent",
+      "kind": "agent",
+      "category": "LLM evaluations",
+      "name": "prompt-regression-tester",
+      "description": "Use when a task needs regression coverage for prompt, model, tool, or workflow changes in an AI system.",
+      "variants": [
+        {
+          "format": "codex",
+          "path": "categories/13-llmops-evals-observability/prompt-regression-tester.toml",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "6d4bdc9a9cf30e7beb593475fdcdbf29f981ea6bd7923f202866145409f87b44",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "categories/13-llmops-evals-observability/prompt-regression-tester.toml",
+              "sha256": "7c4a8e4582b52adf1fe5df7e80afd9558795d162e42b1824cd202b53372ce89d",
+              "executable": false
+            }
+          ],
+          "notice": "The upstream Codex role selects a model, reasoning effort and read-only sandbox. Check that your Codex setup supports its model."
+        }
+      ]
+    },
+    {
+      "id": "trailofbits:plugins/property-based-testing/skills/property-based-testing/SKILL.md",
+      "source": "trailofbits",
+      "kind": "skill",
+      "category": "Testing",
+      "name": "property-based-testing",
+      "description": "Writes, reviews, and debugs property-based tests — Hypothesis, fast-check, proptest, jqwik, rapid, and Echidna or Medusa for Solidity invariants. Use whenever tests should cover a whole input domain instead of a hand-picked list of examples: encode/decode and serialize/deserialize pairs, parsers, canonicalizers and normalizers, validators, numeric and Decimal types, comparators and sort order, data structures, and smart-contract state invariants. Also use when adding cases…",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "plugins/property-based-testing/skills/property-based-testing/SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/README.md",
+              "sha256": "ffbe30eec09cc64fb1eae836b07ca1d82939bda3f1e6f0dceadcdd78793a3112",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/SKILL.md",
+              "sha256": "9448cacb65c6237a7c22dc59602667177ecae405524079ae9ff92240590b995a",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/agents/openai.yaml",
+              "sha256": "51d635deefa254d8cdf6dc56450851b6ec9545cd37f88a4eb4035cf3f2262fff",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/assets/trail-of-bits-mark.svg",
+              "sha256": "4bf74c789b38dcf6ad762c136b6832363d27ae19fbaa9a18ec18d66ecce6ca05",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/references/generating.md",
+              "sha256": "c0e72dfc89babe3c32de718b81b94044362c85e776d7475e950dfeaab78bb58e",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/references/interpreting-failures.md",
+              "sha256": "dbae7db8773712ba03268a3d56ea5aa6720af0650a5189580bfd88aa2edc3f9a",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/references/libraries.md",
+              "sha256": "f7218acf8e668130ef3048983472579d04e12030c5401926f666363e5f69c686",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/references/refactoring.md",
+              "sha256": "6eb5c206f575704791f089608bb06e41d6eed91b9d3c7fb27912f969aed07a18",
+              "executable": false
+            },
+            {
+              "path": "plugins/property-based-testing/skills/property-based-testing/references/reviewing.md",
+              "sha256": "110b08118a1e7b1a2566def6e9d2a0bf43fc2deefce857d2ce3b4382b07bc774",
+              "executable": false
+            }
+          ],
+          "notice": "To run the tests you write, install the property-testing library for your project's language."
         }
       ]
     },
@@ -64413,6 +64607,79 @@
       ]
     },
     {
+      "id": "apollo:skills/rust-best-practices/SKILL.md",
+      "source": "apollo",
+      "kind": "skill",
+      "category": "Rust",
+      "name": "rust-best-practices",
+      "description": "Guide for writing idiomatic Rust code based on Apollo GraphQL's best practices handbook. Use this skill when: (1) writing new Rust code or functions, (2) reviewing or refactoring existing Rust code, (3) deciding between borrowing vs cloning or ownership patterns, (4) implementing error handling with Result types, (5) optimizing Rust code for performance, (6) writing tests or documentation for Rust projects.",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "skills/rust-best-practices/SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "37fe5c19dc6b3904a11dc50b4ac4a2463625ace4d2aa3b8c417c58bd58cfb361",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "skills/rust-best-practices/SKILL.md",
+              "sha256": "b1651a95a2c36a8350c033449f52d07eebfdbf08e3bd1d5b22c4b7f55f7aa17c",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_01.md",
+              "sha256": "def0d5dc6ad2c8e143aed03c888c3f55b7f2b8f245c563e970f8fa951f7d7b52",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_02.md",
+              "sha256": "3b5d4ad26ce444770a05d91f737cc48417cb5bac94b2ab1587fc8de536bdcbb9",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_03.md",
+              "sha256": "fd673405cc1b5094d44d59eac4634e35525d7103d34b43178ee37277f392e15f",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_04.md",
+              "sha256": "5189a1118c41c25426357a14ad4e651e931443f1aefc241ea79689cb694175bf",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_05.md",
+              "sha256": "fb753a7515e11c1bc84d853d8b6d3442dd810d607f2b153595248d57232b8d38",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_06.md",
+              "sha256": "cff0a6826a23a9c4337700757cc67f4741aa4be81cd56925601b110752d38534",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_07.md",
+              "sha256": "be71105ee9123fe2dff6673d85fc854eafd281fbfa6e8778216d3f3a8d0ffaad",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_08.md",
+              "sha256": "54c1548a28586ebb373fe508ce0d885d78bc83e579aabd89836d2a53f7129a8b",
+              "executable": false
+            },
+            {
+              "path": "skills/rust-best-practices/references/chapter_09.md",
+              "sha256": "bdd59af111d402e4385c77e26fa6d53fc113e40ef678a9cf7aaff221e5c21917",
+              "executable": false
+            }
+          ],
+          "notice": "The upstream skill requires Rust 1.70 or later and Cargo."
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/skills/development/rust-cli-builder/SKILL.md",
       "source": "claude-code-templates",
       "kind": "skill",
@@ -70565,6 +70832,54 @@
       ]
     },
     {
+      "id": "sentry:skills/skill-scanner/SKILL.md",
+      "source": "sentry",
+      "kind": "skill",
+      "category": "Security",
+      "name": "skill-scanner",
+      "description": "Scan agent skills for security issues. Use when asked to \"scan a skill\", \"audit a skill\", \"review skill security\", \"check skill for injection\", \"validate SKILL.md\", or assess whether an agent skill is safe to install. Checks for prompt injection, malicious scripts, excessive permissions, secret exposure, and supply chain risks.",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "skills/skill-scanner/SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "96e78a9ce85795b117c8929887bdb78f88bf23f7b85a31f0872cde4dff7e92cd",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "skills/skill-scanner/SKILL.md",
+              "sha256": "b0fdcbb9cd0d11e0425815fa37bb5483b13e6dce5fe5f3aeb4529dc8f80708bd",
+              "executable": false
+            },
+            {
+              "path": "skills/skill-scanner/references/dangerous-code-patterns.md",
+              "sha256": "9fe3e09ccc9f472271472b3dc8b20337b84e3161f949565102342b056e39a677",
+              "executable": false
+            },
+            {
+              "path": "skills/skill-scanner/references/permission-analysis.md",
+              "sha256": "ed6c1ca37b31313869fa418f7fddf5df9f8213c2dac3d97a9f5a7eadc02833b3",
+              "executable": false
+            },
+            {
+              "path": "skills/skill-scanner/references/prompt-injection-patterns.md",
+              "sha256": "237e41599d0d4d2d2af99683f77ad3ef6e504dff190b0ff58bbd310f11182228",
+              "executable": false
+            },
+            {
+              "path": "skills/skill-scanner/scripts/scan_skill.py",
+              "sha256": "58f6f3f0164b5d1b96378207f9c717dd26554175df30d1ebbc7128fbf5d593ac",
+              "executable": false
+            }
+          ],
+          "notice": "The bundled scanner runs with uv and Python 3.9 or later. Its inline dependency is PyYAML. Run uv against scripts/scan_skill.py inside the installed skill directory."
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/skills/utilities/skill-share/SKILL.md",
       "source": "claude-code-templates",
       "kind": "skill",
@@ -72533,7 +72848,7 @@
       "kind": "agent",
       "category": "Healthcare",
       "name": "Sovereign Health Systems Agent",
-      "description": "Government health mandate engagement framework for AI agents",
+      "description": "Government health mandate engagement framework for AI agents operating at the intersection of national health infrastructure, UHC policy, and emerging market deployment. Defines how to navigate sovereign health ministry engagement, frame health technology for mandate alignment, and sequence a dual-market launch across regulated and sovereign contexts.",
       "variants": [
         {
           "format": "claude_code",

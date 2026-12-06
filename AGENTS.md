@@ -9,7 +9,7 @@ USE CODEX NATIVE SUBAGENTS FOR INDEPENDENT PARALLEL SUBTASKS WHEN THAT IMPROVES 
 
 ## Product and install flow
 
-Users search or filter the bundled Agency Agents and Claude Code Templates catalogs, read the selected component’s pinned source document, choose a project and target, and review changes before installing. Follow `DESIGN.md`. The app header uses the red-hat logo in `assets/logo-under-cover.svg`, and the platform launchers use exports of that mark. Hide decorative emoji in discovery prose while preserving code, link destinations, and the exact bytes shown for installation.
+Users search or filter the bundled catalog, read the selected component’s pinned source document, choose a project and target, and review changes before installing. Follow `DESIGN.md`. The app header uses the red-hat logo in `assets/logo-under-cover.svg`, and the platform launchers use exports of that mark. Hide decorative emoji in discovery prose while preserving code, link destinations, and the exact bytes shown for installation.
 
 Prefer an available native artifact, then a portable artifact, then a conversion. Keep support files and license notices with their component. Report omitted behavior, activation steps, and manual edits in the preview. Keep unsupported entries discoverable. Explain known target incompatibilities before requesting component files, so the review works offline for sandbox launchers and for Claude Code mods targeting Codex.
 

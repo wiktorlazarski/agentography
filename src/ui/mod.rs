@@ -17,9 +17,21 @@ use iced::{Size, Subscription, Task, event, keyboard, widget::operation, window}
 
 const PAGE_SIZE: usize = 12;
 const FILE_PAGE_SIZE: usize = 8;
+const MIN_WINDOW_SIZE: Size = Size::new(850.0, 560.0);
 const ALL_SOURCES: &str = "All sources";
 const ALL_TYPES: &str = "All types";
 const ALL_CATEGORIES: &str = "All categories";
+
+fn settings() -> iced::Settings {
+    iced::Settings {
+        default_font: style::SANS,
+        fonts: vec![
+            (&include_bytes!("fonts/Inter.ttf")[..]).into(),
+            (&include_bytes!("fonts/JetBrainsMono.ttf")[..]).into(),
+        ],
+        ..Default::default()
+    }
+}
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let catalog = Arc::new(Catalog::bundled()?);
@@ -34,12 +46,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     )
     .title("Engineering Agents Marketplace")
     .theme(style::theme())
-    .font(&include_bytes!("fonts/Inter.ttf")[..])
-    .font(&include_bytes!("fonts/JetBrainsMono.ttf")[..])
-    .default_font(style::SANS)
+    .settings(settings())
     .window(window::Settings {
         size: Size::new(1180.0, 790.0),
-        min_size: Some(Size::new(850.0, 560.0)),
+        min_size: Some(MIN_WINDOW_SIZE),
         position: window::Position::Centered,
         exit_on_close_request: false,
         #[cfg(target_os = "linux")]
@@ -617,8 +627,7 @@ mod tests {
     use super::*;
     use engineering_agents_marketplace::catalog::{Entry, Source};
 
-    #[test]
-    fn facets_keep_the_component_and_query_selects_the_best_match() {
+    fn catalog_app() -> App {
         let sources = ["first", "second"].map(|name| Source {
             id: name.into(),
             name: name.into(),
@@ -642,10 +651,54 @@ mod tests {
             description: String::new(),
             variants: Vec::new(),
         });
-        let mut app = App::new(Arc::new(Catalog {
+        App::new(Arc::new(Catalog {
             sources: sources.into(),
             entries: entries.into(),
-        }));
+        }))
+    }
+
+    #[test]
+    fn minimum_window_supports_search_selection_and_project_choice() -> Result<(), iced_test::Error>
+    {
+        use iced_test::{Simulator, selector::id};
+
+        let mut app = catalog_app();
+        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        ui.click(id("search"))?;
+        ui.typewrite("widget");
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        assert_eq!(app.query, "widget");
+
+        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        ui.find("4 results")?;
+        ui.click("Widget Pro")?;
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        assert_eq!(
+            app.catalog.entries[app.results[app.selected]].name,
+            "Widget Pro"
+        );
+
+        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        let action = ui.click("Choose project folder")?;
+        assert!(
+            action
+                .bounds()
+                .is_within(&iced::Rectangle::with_size(MIN_WINDOW_SIZE))
+        );
+        assert!(matches!(
+            ui.into_messages().next(),
+            Some(Message::ChooseFolder)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn facets_keep_the_component_and_query_selects_the_best_match() {
+        let mut app = catalog_app();
         assert_eq!(
             app.category_names,
             [ALL_CATEGORIES, "Design", "Engineering"]
