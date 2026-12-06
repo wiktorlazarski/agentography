@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="assets/logo-under-cover.svg#gh-light-mode-only"><img src="assets/logo-under-cover.svg" width="104" alt="agentography logo, a figure in a field coat beneath a tilted green hat"></a>
-  <a href="assets/logo-under-cover-dark.svg#gh-dark-mode-only"><img src="assets/logo-under-cover-dark.svg" width="104" alt="agentography logo, a figure in a field coat beneath a tilted green hat"></a>
+  <a href="assets/logo-under-cover.svg#gh-light-mode-only"><img src="assets/logo-under-cover.svg" width="104" alt="agentography logo, a figure in a field coat beneath a tilted crimson hat"></a>
+  <a href="assets/logo-under-cover-dark.svg#gh-dark-mode-only"><img src="assets/logo-under-cover-dark.svg" width="104" alt="agentography logo, a figure in a field coat beneath a tilted crimson hat"></a>
 </p>
 
 <h1 align="center">agentography</h1>
@@ -10,19 +10,44 @@
   <a href="https://github.com/wiktorlazarski/agentography/actions/workflows/refresh-catalog.yml?query=branch%3Amain"><img src="https://github.com/wiktorlazarski/agentography/actions/workflows/refresh-catalog.yml/badge.svg?branch=main" alt="Upstream catalog refresh status on main"></a>
 </p>
 
-agentography is a desktop app for browsing a bibliography of agents, skills, hooks, and other components for Codex and Claude Code. Browse by task, read the original instructions, and see exactly what a component would add or change before you install it in your project.
+agentography is a desktop app for browsing a bibliography of agents, skills, hooks, and other components for Codex and Claude Code. Browse by task, read the original instructions, and preview the changes before installing in a project or, for selected components, your personal configuration.
 
 ## Table of contents
 
+- [Inside the catalog and install review](#inside-the-catalog-and-install-review)
 - [Install the desktop app](#install-the-desktop-app)
 - 🔎 [Find a component by task](#find-a-component-by-task)
 - [Install your first component](#install-your-first-component)
 - 🧪 [Five hands-on examples](examples/README.md)
 - [Catalog sources and updates](#catalog-sources-and-updates)
-- [Screenshots](#screenshots)
 - [Project structure](#project-structure)
 - [Contributing](#contributing)
 - [License](#license)
+
+<a name="screenshots"></a>
+
+## Inside the catalog and install review
+
+**Find a skill by category and topic**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark.png">
+  <img src="docs/screenshots/catalog.png" alt="Catalog filtered to skills in Testing &amp; review and Test automation, with the selected end-to-end testing skill open">
+</picture>
+
+**Choose a destination for the component**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark.png">
+  <img src="docs/screenshots/choose-project.png" alt="Choose destination with Project selected, recent folders listed under Codex and Claude Code, and Global available">
+</picture>
+
+**Review project changes before installing**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
+  <img src="docs/screenshots/review.png" alt="Frontend Developer project review showing the absolute path for the proposed Codex TOML file and the metadata omitted during conversion">
+</picture>
 
 ## Install the desktop app
 
@@ -85,20 +110,34 @@ Browse offline by **Category** and **Topic**, or type a name into **Search compo
 
 Use **Source** to filter by publisher or **Clear filters** to start over. [Category and topic guide](docs/catalog-categories.md)
 
-In a narrow window, click a result or press **Enter** to read it. **Back to catalog** returns to your search. Open **Appearance** to switch between system, light, and dark themes. Zoom with **Ctrl** and **+**, **=**, or **−** (80–150%). **Ctrl + 0** restores 100%. On macOS, **Command** works too.
+In a narrow window, click a result or press **Enter** to read it. **Back to catalog** returns to your search. Open **Appearance** to switch between system, light, and dark themes. The interface uses the same JetBrainsMono Nerd Font as cmux when installed and falls back to the bundled JetBrains Mono. Zoom with **Ctrl** and **+**, **=**, or **−** (80–150%). **Ctrl + 0** restores 100%. On macOS, **Command** works too.
 
 ## Install your first component
 
 1. Search for **Frontend Developer** and select the agent from **Agency Agents**. Read its instructions under **Documentation**. The **Source** tab links to the repository, pinned revision, and definition file.
-2. Select **Choose project folder**. On the first visit, choose **Add project…** and pick your folder. Select **Codex** or **Claude Code** in the project’s row, then **Use project**.
-3. Select **Review changes**. For this agent, Claude Code gets a Markdown file in `.claude/agents/`. Codex gets a converted TOML file in `.codex/agents/`. Select the file to compare **Current** with **Proposed** and read the conversion notes. Returning to the catalog while the app builds a review cancels that review.
-4. Choose **Install changes** to write the reviewed files. If a file changed on disk since you opened the review, review it again before installing.
+2. Select **Choose destination** (or **Change** if a destination is already selected).
+
+   - **Project** is the default. Choose **Add project…** to pick a folder, or select a recent one. Pick **Codex** or **Claude Code** in its row, then **Use project**.
+   - Choose **Global** to install for your account across projects. Select **Codex** or **Claude Code**, check the configuration folder shown, then select **Use global**.
+
+3. Select **Review changes**. Check the scope, target, and absolute path. Choose a file to compare **Current** with **Proposed**. For Frontend Developer, Claude Code gets a Markdown agent and Codex gets a converted TOML file. The review explains what the conversion omits.
+4. Choose **Install changes** to apply the files you reviewed. If a file changed on disk, open a fresh review first. Returning to the catalog while the review is being prepared cancels it.
 
 Press **F1** or open **Shortcuts** for keyboard controls. **Esc** closes the guide and returns to the same file and page.
 
 ### What gets installed
 
-The app prefers the target’s native format, then a portable definition, then a conversion. A portable skill goes under `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Components can also update project settings or add scripts and license files. The review shows each path and flags executable files and manual setup.
+The app prefers the target’s native format, then a portable definition, then a conversion. In a project, a portable skill goes under `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Project components can also update settings or add scripts and license files. The review flags executables and manual setup.
+
+Global installation covers 184 reviewed agent, skill, and command variants from six publishers in this catalog. For example, Apollo’s `rust-best-practices` skill can go in your personal skills folder. If a type or version lacks global support, its install review explains why before downloading component files. Choose **Project** to check support for a particular project and target.
+
+| Personal component | Codex | Claude Code |
+| --- | --- | --- |
+| Agent | `~/.codex/agents/` | `~/.claude/agents/` |
+| Skill | `~/.agents/skills/` | `~/.claude/skills/` |
+| Command | Converted to a skill in `~/.agents/skills/` when supported | `~/.claude/commands/` |
+
+Here `~` is your home directory. If you set `CODEX_HOME`, Codex agents go in its `agents/` folder. Claude Code uses `CLAUDE_CONFIG_DIR` in place of `~/.claude` when set.
 
 **Review required** calls out settings or activation steps to check. **Unavailable for this target** explains a known incompatibility. For example, sandbox launchers need an external provider, and Claude Code mods use TypeScript hooks that Codex cannot load. Both explanations are available offline.
 
@@ -118,29 +157,6 @@ The bundled index includes two collections and six individually selected compone
 | [Sentry](https://github.com/getsentry/skills) | `skill-scanner` for checking agent skills |
 
 The refresh runs on the default branch every Monday at 05:23 UTC. It verifies the rebuilt index, tests component installs, and runs the Rust library tests. When the index changes, the workflow opens or updates a draft pull request containing only `catalog/index.json`. After it merges, update your checkout and rerun the desktop installer for the new catalog. [Refresh workflow](.github/workflows/refresh-catalog.yml)
-
-## Screenshots
-
-**Find a skill by category and topic**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark.png">
-  <img src="docs/screenshots/catalog.png" alt="Catalog filtered to skills in Testing &amp; review and Test automation, with the selected end-to-end testing skill open">
-</picture>
-
-**Choose a project and target**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark.png">
-  <img src="docs/screenshots/choose-project.png" alt="Project chooser listing recent project folders with a Codex and a Claude Code option for each">
-</picture>
-
-**Review project changes before installing**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
-  <img src="docs/screenshots/review.png" alt="Install review for Frontend Developer showing the proposed Codex TOML file and which metadata the conversion omits">
-</picture>
 
 ## Project structure
 
@@ -173,6 +189,16 @@ Regenerate the index with Python 3.11 or newer, verify it, and include it in you
 python3 scripts/refresh_catalog.py --latest
 python3 scripts/refresh_catalog.py --check
 ```
+
+To check whether a catalog refresh changed a variant reviewed for global installation, run the read-only report.
+
+```bash
+cargo test --locked --no-default-features --lib report_global_reviews -- --ignored --nocapture
+```
+
+The report lists removed entries and prints candidate fingerprints for changed ones. Inspect the changed variant’s pinned files before updating its line in the [reviewed variants list](src/install/global_entries.txt), then rerun the report. An unrelated upstream commit leaves the review valid when the files and install metadata match.
+
+After reviewing a new bundle’s pinned files and global scope, add a temporary `pending <entry ID>` line to see candidates in the report, then replace the ineligible placeholder with the exact reviewed variant’s fingerprint and rerun the report.
 
 <details>
 <summary>Network checks and weekly updates on forks</summary>
