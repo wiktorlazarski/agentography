@@ -1,47 +1,73 @@
+mod document;
+mod icons;
 mod style;
 mod view;
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::PathBuf,
+    sync::Arc,
+};
 
 use engineering_agents_marketplace::{
-    catalog::{Catalog, Kind},
+    catalog::{Catalog, Kind, SearchIndex},
     install::{self, Plan, Target},
 };
 use iced::{Size, Subscription, Task, event, keyboard, widget::operation, window};
 
 const PAGE_SIZE: usize = 12;
+const FILE_PAGE_SIZE: usize = 8;
 const ALL_SOURCES: &str = "All sources";
 const ALL_TYPES: &str = "All types";
+const ALL_CATEGORIES: &str = "All categories";
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let catalog = Arc::new(Catalog::bundled()?);
-    iced::application(move || App::new(catalog.clone()), App::update, App::view)
-        .title("Engineering Agents Marketplace")
-        .theme(style::theme())
-        .font(&include_bytes!("fonts/DM-Sans.ttf")[..])
-        .font(&include_bytes!("fonts/DM-Mono.ttf")[..])
-        .default_font(style::SANS)
-        .window(window::Settings {
-            size: Size::new(1180.0, 790.0),
-            min_size: Some(Size::new(850.0, 560.0)),
-            position: window::Position::Centered,
-            exit_on_close_request: false,
+    iced::application(
+        move || {
+            let mut app = App::new(catalog.clone());
+            let task = app.load_document();
+            (app, task)
+        },
+        App::update,
+        App::view,
+    )
+    .title("Engineering Agents Marketplace")
+    .theme(style::theme())
+    .font(&include_bytes!("fonts/Inter.ttf")[..])
+    .font(&include_bytes!("fonts/JetBrainsMono.ttf")[..])
+    .default_font(style::SANS)
+    .window(window::Settings {
+        size: Size::new(1180.0, 790.0),
+        min_size: Some(Size::new(850.0, 560.0)),
+        position: window::Position::Centered,
+        exit_on_close_request: false,
+        #[cfg(target_os = "linux")]
+        platform_specific: window::settings::PlatformSpecific {
+            application_id: "io.github.wiktorlazarski.engineering-agents-marketplace".into(),
             ..Default::default()
-        })
-        .subscription(|_| {
-            Subscription::batch([shortcuts(), window::close_requests().map(Message::Close)])
-        })
-        .run()?;
+        },
+        ..Default::default()
+    })
+    .subscription(|_| {
+        Subscription::batch([shortcuts(), window::close_requests().map(Message::Close)])
+    })
+    .run()?;
     Ok(())
 }
 
 struct App {
     catalog: Arc<Catalog>,
-    by_id: HashMap<String, usize>,
+    search: SearchIndex,
+    documents: document::Documents,
+    show_sources: bool,
     source_names: Vec<String>,
+    category_names: Vec<String>,
     kinds: Vec<Kind>,
     kind_names: Vec<String>,
+    kind_counts: HashMap<Kind, usize>,
     source: Option<usize>,
+    category: Option<usize>,
     kind: Option<Kind>,
     query: String,
     results: Vec<usize>,
@@ -71,11 +97,17 @@ enum Stage {
 #[derive(Debug, Clone)]
 enum Message {
     Query(String),
+    RetryDocument,
+    DocumentLoaded(usize, document::Result),
+    DocumentLink(String),
+    Sources,
     Source(String),
+    Category(String),
     Kind(String),
     Clear,
     Select(usize),
     Move(isize),
+    WindowResized,
     Target(Target),
     ChooseFolder,
     Folder(u64, Option<PathBuf>),
@@ -86,6 +118,7 @@ enum Message {
     ScrollDetail(f32),
     Install,
     Installed(Result<usize, String>),
+    Escape(event::Status),
     Back,
     OpenSource(SourceLink),
     LinkOpened(u64, Result<(), String>),
@@ -104,6 +137,9 @@ enum SourceLink {
 
 fn shortcuts() -> Subscription<Message> {
     event::listen_with(|event, status, _| {
+        if matches!(event, event::Event::Window(window::Event::Resized(_))) {
+            return Some(Message::WindowResized);
+        }
         let event::Event::Keyboard(keyboard::Event::KeyPressed {
             key,
             modifiers,
@@ -142,9 +178,7 @@ fn shortcuts() -> Subscription<Message> {
             keyboard::Key::Named(Named::PageUp) => Some(Message::ScrollDetail(-320.0)),
             keyboard::Key::Named(Named::F1) if !repeat => Some(Message::Shortcuts),
             keyboard::Key::Named(Named::Tab) => Some(Message::Tab(modifiers.shift())),
-            keyboard::Key::Named(Named::Escape) if status == event::Status::Ignored => {
-                Some(Message::Back)
-            }
+            keyboard::Key::Named(Named::Escape) if !repeat => Some(Message::Escape(status)),
             _ => None,
         }
     })
@@ -154,28 +188,34 @@ fn top(id: &'static str) -> Task<Message> {
     operation::snap_to(id, operation::RelativeOffset::START)
 }
 
-fn reveal_row(id: &'static str, index: usize, count: usize) -> Task<Message> {
-    let y = index as f32 / count.saturating_sub(1).max(1) as f32;
+fn reveal_row(id: &'static str, index: usize, total: usize, page_size: usize) -> Task<Message> {
+    if index >= total {
+        return Task::none();
+    }
+    let start = index / page_size * page_size;
+    let count = (total - start).min(page_size);
+    let y = (index - start) as f32 / count.saturating_sub(1).max(1) as f32;
     operation::snap_to(id, operation::RelativeOffset { x: 0.0, y })
 }
 
 impl App {
     fn new(catalog: Arc<Catalog>) -> Self {
-        let by_id = catalog
-            .entries
-            .iter()
-            .enumerate()
-            .map(|(i, e)| (e.id.clone(), i))
-            .collect();
+        let search = SearchIndex::new(&catalog);
         let source_names = std::iter::once(ALL_SOURCES.to_owned())
             .chain(catalog.sources.iter().map(|s| s.name.clone()))
             .collect();
-        let mut kinds = Vec::new();
+        let mut kind_counts = HashMap::new();
+        let mut categories = BTreeMap::new();
         for entry in &catalog.entries {
-            if !kinds.contains(&entry.kind) {
-                kinds.push(entry.kind);
-            }
+            *kind_counts.entry(entry.kind).or_default() += 1;
+            categories
+                .entry(entry.category.to_lowercase())
+                .or_insert(&entry.category);
         }
+        let category_names = std::iter::once(ALL_CATEGORIES.to_owned())
+            .chain(categories.into_values().cloned())
+            .collect();
+        let mut kinds: Vec<_> = kind_counts.keys().copied().collect();
         kinds.sort_by_key(ToString::to_string);
         let kind_names = std::iter::once(ALL_TYPES.to_owned())
             .chain(kinds.iter().map(ToString::to_string))
@@ -183,15 +223,20 @@ impl App {
         let results = (0..catalog.entries.len()).collect();
         Self {
             catalog,
-            by_id,
+            search,
+            documents: Default::default(),
+            show_sources: false,
             source_names,
+            category_names,
             kinds,
             kind_names,
+            kind_counts,
             results,
             query: String::new(),
             selected: 0,
             kind: None,
             source: None,
+            category: None,
             target: Target::Codex,
             project: None,
             generation: 0,
@@ -207,30 +252,62 @@ impl App {
         self.notice = None;
     }
 
-    fn refilter(&mut self) -> Task<Message> {
-        self.invalidate();
-        let source = self.source.map(|i| self.catalog.sources[i].id.as_str());
-        self.results = self
-            .catalog
-            .search(&self.query, self.kind, source)
-            .map(|entry| self.by_id[&entry.id])
-            .collect();
-        self.selected = 0;
-        Task::batch([top("results"), top("detail")])
+    fn kind_count(&self, kind: Kind) -> usize {
+        self.kind_counts.get(&kind).copied().unwrap_or_default()
     }
 
-    fn select(&mut self, index: usize) -> Task<Message> {
+    fn refilter(&mut self, keep_selection: bool) -> Task<Message> {
+        let previous = self.results.get(self.selected).copied();
+        let source = self.source.map(|i| self.catalog.sources[i].id.as_str());
+        let category = self.category.map(|i| self.category_names[i + 1].as_str());
+        self.results = self
+            .search
+            .search_in_category(&self.query, self.kind, source, category);
+        self.selected = previous
+            .filter(|_| keep_selection)
+            .and_then(|id| self.results.iter().position(|&i| i == id))
+            .unwrap_or(0);
+        let reveal = self.reveal_selection();
+        if self.results.get(self.selected).copied() == previous {
+            return reveal;
+        }
+        self.invalidate();
+        self.show_sources = false;
+        Task::batch([reveal, top("detail"), self.load_document()])
+    }
+
+    fn load_document(&mut self) -> Task<Message> {
+        if !matches!(self.stage, Stage::Details) {
+            return Task::none();
+        }
+        self.results
+            .get(self.selected)
+            .map_or_else(Task::none, |&i| self.documents.request(&self.catalog, i))
+    }
+
+    fn select(&mut self, index: usize, keyboard: bool) -> Task<Message> {
         if index >= self.results.len() || index == self.selected {
             return Task::none();
         }
         let page_changed = self.selected / PAGE_SIZE != index / PAGE_SIZE;
         self.invalidate();
         self.selected = index;
-        if page_changed {
-            Task::batch([top("results"), top("detail")])
+        self.show_sources = false;
+        let scroll_results = if keyboard {
+            self.reveal_selection()
+        } else if page_changed {
+            top("results")
         } else {
-            top("detail")
+            Task::none()
+        };
+        Task::batch([top("detail"), scroll_results, self.load_document()])
+    }
+
+    fn reveal_selection(&self) -> Task<Message> {
+        if let Stage::Review { plan, file, .. } = &self.stage {
+            return reveal_row("paths", *file, plan.files().len(), FILE_PAGE_SIZE);
         }
+        reveal_row("results", self.selected, self.results.len(), PAGE_SIZE)
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -242,19 +319,43 @@ impl App {
             }
             return window::close(id);
         }
+        if let Message::DocumentLoaded(index, result) = message {
+            self.documents
+                .finish(index, self.results.get(self.selected).copied(), result);
+            return self.load_document();
+        }
         if matches!(self.stage, Stage::Installing { .. })
             && !matches!(message, Message::Installed(_))
+        {
+            return Task::none();
+        }
+        if matches!(self.stage, Stage::Review { .. })
+            && matches!(
+                message,
+                Message::Query(_)
+                    | Message::Source(_)
+                    | Message::Category(_)
+                    | Message::Kind(_)
+                    | Message::Clear
+                    | Message::Select(_)
+            )
         {
             return Task::none();
         }
         match message {
             Message::Query(query) => {
                 self.query = query;
-                return self.refilter();
+                return self.refilter(false);
             }
             Message::Source(name) => {
                 self.source = self.catalog.sources.iter().position(|s| s.name == name);
-                return self.refilter();
+                return self.refilter(true);
+            }
+            Message::Category(name) => {
+                self.category = self.category_names[1..]
+                    .iter()
+                    .position(|label| label == &name);
+                return self.refilter(true);
             }
             Message::Kind(name) => {
                 self.kind = self
@@ -262,15 +363,17 @@ impl App {
                     .iter()
                     .copied()
                     .find(|kind| kind.to_string() == name);
-                return self.refilter();
+                return self.refilter(true);
             }
             Message::Clear => {
                 self.query.clear();
                 self.kind = None;
                 self.source = None;
-                return self.refilter();
+                self.category = None;
+                return self.refilter(false);
             }
-            Message::Select(index) => return self.select(index),
+            Message::Select(index) => return self.select(index, false),
+            Message::WindowResized => return self.reveal_selection(),
             Message::Move(offset) => {
                 if let Stage::Review {
                     plan,
@@ -279,18 +382,18 @@ impl App {
                 } = &mut self.stage
                 {
                     if !plan.files().is_empty() {
-                        *file = file
+                        let next_file = file
                             .saturating_add_signed(offset)
                             .min(plan.files().len() - 1);
+                        if next_file == *file {
+                            return Task::none();
+                        }
+                        *file = next_file;
                         *content_page = 0;
-                        return reveal_row("paths", *file, plan.files().len());
+                        return Task::batch([self.reveal_selection(), top("detail")]);
                     }
                 } else {
-                    let new = self.selected.saturating_add_signed(offset);
-                    let select = self.select(new);
-                    let start = self.selected / PAGE_SIZE * PAGE_SIZE;
-                    let count = (self.results.len() - start).min(PAGE_SIZE);
-                    return select.chain(reveal_row("results", self.selected - start, count));
+                    return self.select(self.selected.saturating_add_signed(offset), true);
                 }
             }
             Message::ScrollDetail(y) => {
@@ -299,6 +402,7 @@ impl App {
             Message::Target(target) if target != self.target => {
                 self.invalidate();
                 self.target = target;
+                return self.load_document();
             }
             Message::ChooseFolder if !matches!(self.stage, Stage::ChoosingFolder) => {
                 self.invalidate();
@@ -320,6 +424,7 @@ impl App {
                     self.project = Some(folder);
                 }
                 self.stage = Stage::Details;
+                return self.load_document();
             }
             Message::Preview if matches!(self.stage, Stage::Details) => {
                 let (Some(project), Some(&index)) =
@@ -356,7 +461,7 @@ impl App {
                         self.notice = Some(format!("Preview failed. {error}"));
                     }
                 }
-                return top("detail");
+                return Task::batch([top("detail"), self.load_document()]);
             }
             Message::SelectFile(index) => {
                 if let Stage::Review {
@@ -366,8 +471,13 @@ impl App {
                 } = &mut self.stage
                     && index < plan.files().len()
                 {
+                    let page_changed = *file / FILE_PAGE_SIZE != index / FILE_PAGE_SIZE;
                     *file = index;
                     *content_page = 0;
+                    if page_changed {
+                        return Task::batch([top("paths"), top("detail")]);
+                    }
+                    return top("detail");
                 }
             }
             Message::MovePart(offset) => {
@@ -378,9 +488,13 @@ impl App {
                 } = &mut self.stage
                     && let Some(change) = plan.files().get(*file)
                 {
-                    *content_page = content_page
+                    let next_page = content_page
                         .saturating_add_signed(offset)
                         .min(view::part_count(change) - 1);
+                    if next_page != *content_page {
+                        *content_page = next_page;
+                        return top("detail");
+                    }
                 }
             }
             Message::Install => {
@@ -409,12 +523,31 @@ impl App {
                         "Installation stopped. {error} Preview changes again before installing."
                     ),
                 });
-                return close_after.map_or_else(|| top("detail"), window::close);
+                return close_after.map_or_else(
+                    || Task::batch([self.reveal_selection(), top("detail"), self.load_document()]),
+                    window::close,
+                );
             }
-            Message::Back => {
-                self.show_shortcuts = false;
+            Message::Escape(_) if self.show_shortcuts => self.show_shortcuts = false,
+            Message::Escape(event::Status::Ignored) | Message::Back => {
                 self.invalidate();
-                return top("detail");
+                return Task::batch([self.reveal_selection(), top("detail"), self.load_document()]);
+            }
+            Message::Sources => self.show_sources = !self.show_sources,
+            Message::RetryDocument => {
+                if let Some(&i) = self.results.get(self.selected) {
+                    self.documents.forget(i);
+                }
+                return self.load_document();
+            }
+            Message::DocumentLink(link) => {
+                let base = self
+                    .results
+                    .get(self.selected)
+                    .and_then(|i| self.documents.get(*i))
+                    .and_then(|doc| doc.as_ref().ok()?.as_ref())
+                    .map(|doc| doc.url.as_str());
+                return self.open_link(&link, base);
             }
             Message::OpenSource(link) => {
                 if let Some(entry) = self
@@ -438,17 +571,24 @@ impl App {
                             source.entry_url(variant)
                         }
                     };
-                    let generation = self.generation;
-                    return Task::perform(
-                        async move { open::that_detached(url).map_err(|e| e.to_string()) },
-                        move |result| Message::LinkOpened(generation, result),
-                    );
+                    return self.open_link(&url, None);
                 }
             }
             Message::LinkOpened(generation, Err(error)) if generation == self.generation => {
                 self.notice = Some(format!("Could not open the upstream link. {error}"))
             }
-            Message::FocusSearch => return operation::focus("search"),
+            Message::FocusSearch => {
+                if matches!(self.stage, Stage::Review { .. }) {
+                    self.invalidate();
+                    return Task::batch([
+                        operation::focus("search"),
+                        self.reveal_selection(),
+                        top("detail"),
+                        self.load_document(),
+                    ]);
+                }
+                return operation::focus("search");
+            }
             Message::Tab(true) => return operation::focus_previous(),
             Message::Tab(false) => return operation::focus_next(),
             Message::Shortcuts => self.show_shortcuts = !self.show_shortcuts,
@@ -456,11 +596,137 @@ impl App {
         }
         Task::none()
     }
+
+    fn open_link(&self, link: &str, base: Option<&str>) -> Task<Message> {
+        let Some(url) = document::web_link(link, base) else {
+            return Task::done(Message::LinkOpened(
+                self.generation,
+                Err("Only HTTP and HTTPS links can be opened.".into()),
+            ));
+        };
+        let generation = self.generation;
+        Task::perform(
+            async move { open::that_detached(url.as_str()).map_err(|e| e.to_string()) },
+            move |result| Message::LinkOpened(generation, result),
+        )
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use engineering_agents_marketplace::catalog::{Entry, Source};
+
+    #[test]
+    fn facets_keep_the_component_and_query_selects_the_best_match() {
+        let sources = ["first", "second"].map(|name| Source {
+            id: name.into(),
+            name: name.into(),
+            repository: String::new(),
+            revision: String::new(),
+        });
+        let entries = [
+            ("Widget Pro", Kind::Agent, "first", "Engineering"),
+            ("Widget", Kind::Agent, "first", "engineering"),
+            ("Widget Helper", Kind::Agent, "second", "Engineering"),
+            ("Designer", Kind::Agent, "first", "Design"),
+            ("Widget Skill", Kind::Skill, "first", "engineering"),
+            ("Unrelated", Kind::Agent, "first", "Engineering"),
+        ]
+        .map(|(name, kind, source, category)| Entry {
+            id: name.into(),
+            name: name.into(),
+            kind,
+            category: category.into(),
+            source: source.into(),
+            description: String::new(),
+            variants: Vec::new(),
+        });
+        let mut app = App::new(Arc::new(Catalog {
+            sources: sources.into(),
+            entries: entries.into(),
+        }));
+        assert_eq!(
+            app.category_names,
+            [ALL_CATEGORIES, "Design", "Engineering"]
+        );
+
+        let _ = app.update(Message::Select(1));
+        let _ = app.update(Message::Sources);
+        for filter in [
+            Message::Category("Engineering".into()),
+            Message::Source("first".into()),
+            Message::Kind(Kind::Agent.to_string()),
+        ] {
+            let _ = app.update(filter);
+            assert_eq!(app.results[app.selected], 1);
+            assert!(app.show_sources);
+        }
+        assert_eq!(app.results, [0, 1, 5]);
+        assert_eq!(app.kind_count(Kind::Agent), 5);
+        assert_eq!(app.kind_count(Kind::Hook), 0);
+
+        let _ = app.update(Message::Select(0));
+        app.stage = Stage::Previewing;
+        let generation = app.generation;
+        let _ = app.update(Message::Query("widget".into()));
+        assert_eq!(app.results, [1, 0]);
+        assert_eq!(app.results[app.selected], 1);
+        let _ = app.update(Message::Previewed(generation, Err("outdated".into())));
+        assert!(matches!(app.stage, Stage::Details));
+        assert!(app.notice.is_none());
+
+        let _ = app.update(Message::Query("missing".into()));
+        assert!(app.results.is_empty());
+        let _ = app.update(Message::Move(1));
+        let _ = app.update(Message::Clear);
+        assert_eq!(app.results, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(app.selected, 0);
+        assert_eq!((app.category, app.source, app.kind), (None, None, None));
+    }
+
+    #[test]
+    fn escape_dismisses_help_before_leaving_the_review() {
+        let mut catalog = Catalog::bundled().unwrap();
+        catalog.entries[0].variants.clear();
+        let mut app = App::new(Arc::new(catalog));
+        let project = tempfile::tempdir().unwrap();
+        let plan = Arc::new(
+            install::preview(
+                &app.catalog,
+                &app.catalog.entries[0],
+                project.path(),
+                app.target,
+            )
+            .unwrap(),
+        );
+        app.stage = Stage::Review {
+            plan: plan.clone(),
+            file: 2,
+            content_page: 1,
+        };
+        for status in [event::Status::Ignored, event::Status::Captured] {
+            let _ = app.update(Message::Shortcuts);
+            let _ = app.update(Message::Escape(status));
+            assert!(!app.show_shortcuts);
+            assert!(matches!(&app.stage,
+                Stage::Review {plan: reviewed, file: 2, content_page: 1}
+                    if Arc::ptr_eq(reviewed, &plan)
+            ));
+        }
+        let _ = app.update(Message::Query("stale input".into()));
+        assert!(app.query.is_empty());
+        assert!(matches!(app.stage, Stage::Review { .. }));
+        let _ = app.update(Message::Escape(event::Status::Ignored));
+        assert!(matches!(app.stage, Stage::Details));
+        app.stage = Stage::Review {
+            plan,
+            file: 0,
+            content_page: 0,
+        };
+        let _ = app.update(Message::FocusSearch);
+        assert!(matches!(app.stage, Stage::Details));
+    }
 
     #[test]
     fn window_close_waits_for_install_completion() {
@@ -480,6 +746,41 @@ mod tests {
                 .as_deref()
                 .is_some_and(|s| s.contains("1 file changed"))
         );
+    }
+
+    #[test]
+    fn loading_documents_coalesces_selections_and_allows_retry() {
+        let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
+        assert_eq!(app.load_document().units(), 1);
+        let first = app.results[0];
+        let _ = app.update(Message::Select(1));
+        let _ = app.update(Message::Select(2));
+        let last = app.results[2];
+        assert_eq!(app.documents.pending, Some(first));
+        let _ = app.update(Message::DocumentLoaded(first, Err("stale".into())));
+        assert!(app.documents.get(first).is_none());
+        assert_eq!(app.documents.pending, Some(last));
+        let _ = app.update(Message::DocumentLoaded(last, Err("offline".into())));
+        assert_eq!(app.load_document().units(), 0);
+        assert!(app.documents.get(last).is_some_and(|doc| doc.is_err()));
+        assert_eq!(app.update(Message::RetryDocument).units(), 1);
+        let _ = app.update(Message::DocumentLoaded(last, Ok(None)));
+        assert!(matches!(app.documents.get(last), Some(Ok(None))));
+        assert_eq!(app.load_document().units(), 0);
+    }
+
+    #[test]
+    fn resizing_reveals_the_current_catalog_selection() {
+        let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
+        let _ = app.update(Message::Select(PAGE_SIZE + 3));
+        let entry = app.results[app.selected];
+        let _ = app.update(Message::Kind(app.catalog.entries[entry].kind.to_string()));
+        assert_eq!(app.results[app.selected], entry);
+        let _ = app.update(Message::Kind(ALL_TYPES.into()));
+        assert_eq!(app.update(Message::WindowResized).units(), 1);
+        assert_eq!(app.selected, PAGE_SIZE + 3);
+        app.results.clear();
+        assert_eq!(app.update(Message::WindowResized).units(), 0);
     }
 
     #[test]

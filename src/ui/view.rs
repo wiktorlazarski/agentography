@@ -1,4 +1,7 @@
-use std::{borrow::Cow, fmt::Write};
+mod browse;
+mod inspector;
+
+use std::{borrow::Cow, fmt::Write, path::Path};
 
 use engineering_agents_marketplace::{
     catalog::Entry,
@@ -6,15 +9,17 @@ use engineering_agents_marketplace::{
 };
 use iced::{
     Alignment::Center,
-    Color, Element, Fill, FillPortion,
+    Element, Fill, Padding,
     widget::{
-        Button, Column, Space, Text, button, column, container, pick_list, row, scrollable, svg,
-        text, text_input,
+        Button, Column, Scrollable, Space, Text, button, column, container, markdown, pick_list,
+        responsive, row, scrollable, stack, svg, text, text_input,
     },
 };
 
 use super::{
-    App, Message, PAGE_SIZE, SourceLink, Stage,
+    App, FILE_PAGE_SIZE, Message, PAGE_SIZE, SourceLink, Stage,
+    document::{Discovery, prose},
+    icons::Icon,
     style::{self, *},
 };
 
@@ -23,7 +28,7 @@ type View<'a> = Element<'a, Message>;
 fn heading<'a>(content: impl Into<Cow<'a, str>>, size: u32) -> Text<'a> {
     Text::new(content.into())
         .size(size)
-        .font(MEDIUM)
+        .font(SEMIBOLD)
         .wrapping(text::Wrapping::WordOrGlyph)
 }
 
@@ -39,416 +44,164 @@ fn control<'a>(
     tone: Tone,
     message: Option<Message>,
 ) -> Button<'a, Message> {
-    button(heading(label, 14))
-        .padding([8, 14])
+    button(Text::new(label.into()).font(MEDIUM).size(13))
+        .padding([7, 12])
         .on_press_maybe(message)
         .style(move |t, s| tone.button(t, s))
 }
 
-fn divider<'a>(color: Color) -> View<'a> {
+fn icon_control<'a>(
+    label: &'a str,
+    icon: Icon,
+    tone: Tone,
+    message: Option<Message>,
+) -> Button<'a, Message> {
+    let color = match (tone, message.is_some()) {
+        (Tone::Primary, true) => WHITE,
+        (Tone::Link, true) => RED,
+        _ => MUTED,
+    };
+    button(
+        row![icon.draw(16, color), text(label).font(MEDIUM).size(13)]
+            .spacing(7)
+            .align_y(Center),
+    )
+    .padding([7, 12])
+    .on_press_maybe(message)
+    .style(move |t, s| tone.button(t, s))
+}
+
+fn divider<'a>() -> View<'a> {
     container(Space::new().height(1))
         .width(Fill)
-        .style(move |_| panel(color, color))
+        .style(|_| panel(LINE, LINE))
         .into()
 }
 
-fn source_link<'a>(label: impl Into<Cow<'a, str>>, destination: SourceLink) -> Button<'a, Message> {
-    button(mono(label))
-        .padding(0)
-        .on_press(Message::OpenSource(destination))
-        .style(|theme, status| Tone::Link.button(theme, status))
+fn scroll_pane<'a>(content: impl Into<View<'a>>) -> Scrollable<'a, Message> {
+    scrollable(content)
+        .direction(scrollable::Direction::Vertical(
+            scrollable::Scrollbar::new().scroller_width(5),
+        ))
+        .style(|theme, status| {
+            let mut style = scrollable::default(theme, status);
+            style.vertical_rail.background = None;
+            style
+        })
+}
+
+fn source_link(label: impl Into<String>, destination: SourceLink) -> View<'static> {
+    button(
+        row![Icon::Source.draw(14, RED), mono(label.into())]
+            .spacing(7)
+            .align_y(Center),
+    )
+    .padding([3, 0])
+    .on_press(Message::OpenSource(destination))
+    .style(|theme, status| Tone::Link.button(theme, status))
+    .into()
+}
+
+fn pager<'a>(start: usize, total: usize, size: usize, select: fn(usize) -> Message) -> View<'a> {
+    let end = (start + size).min(total);
+    row![
+        icon_control(
+            "Previous",
+            Icon::Previous,
+            Tone::Quiet,
+            start.checked_sub(size).map(select)
+        ),
+        container(text(format!("{}–{end}", start + 1)).size(12).color(MUTED)).center_x(Fill),
+        icon_control(
+            "Next",
+            Icon::Next,
+            Tone::Quiet,
+            (end < total).then(|| select(end))
+        )
+    ]
+    .align_y(Center)
+    .into()
 }
 
 impl App {
     pub(super) fn view(&self) -> View<'_> {
-        let search = text_input(
-            if cfg!(target_os = "macos") {
-                "Search catalog   (Cmd+F)"
-            } else {
-                "Search catalog   (Ctrl+F)"
-            },
-            &self.query,
-        )
-        .id("search")
-        .on_input_maybe((!matches!(self.stage, Stage::Installing { .. })).then_some(Message::Query))
-        .size(15)
-        .padding([9, 14])
-        .style(style::search);
+        let logo = svg(svg::Handle::from_memory(
+            &include_bytes!("../../assets/logo-under-cover.svg")[..],
+        ))
+        .width(39)
+        .height(39);
         let header = container(
             row![
-                svg(svg::Handle::from_memory(
-                    &include_bytes!("../../assets/logo-under-cover.svg")[..]
-                ))
-                .width(38)
-                .height(38),
-                heading("Engineering Agents Marketplace", 22),
+                logo,
+                heading("Engineering Agents", 19),
+                text("/").size(21).color(EDGE),
+                text("Marketplace").size(15).font(MEDIUM).color(MUTED),
                 Space::new().width(Fill),
-                container(search).width(238),
-                control("Shortcuts (F1)", Tone::Light, Some(Message::Shortcuts))
+                icon_control(
+                    "Shortcuts",
+                    Icon::Shortcuts,
+                    Tone::Light,
+                    Some(Message::Shortcuts)
+                )
             ]
-            .spacing(12)
+            .spacing(11)
             .align_y(Center),
         )
         .width(Fill)
-        .padding([13, 24])
-        .style(|_| panel(CREAM, INK));
-        let detail = match self.results.get(self.selected) {
-            Some(&index) => self.detail(&self.catalog.entries[index]),
-            None => container(heading("No component selected", 26))
-                .center(Fill)
-                .into(),
-        };
-        column![header, divider(LINE)]
+        .center_y(60)
+        .padding([0, 20])
+        .style(|_| panel(WHITE, INK));
+        column![header, divider()]
             .extend(self.show_shortcuts.then(shortcut_guide))
-            .push(
-                row![
-                    container(self.sidebar())
-                        .width(FillPortion(35))
-                        .height(Fill)
-                        .style(|_| panel(Color::WHITE, INK)),
-                    container(detail)
-                        .width(FillPortion(65))
-                        .height(Fill)
-                        .style(|_| panel(INK, CREAM))
-                ]
-                .height(Fill),
-            )
-            .into()
-    }
-
-    fn sidebar(&self) -> View<'_> {
-        let source = &self.source_names[self.source.map_or(0, |i| i + 1)];
-        let kind_idx = self
-            .kinds
-            .iter()
-            .position(|k| Some(*k) == self.kind)
-            .map_or(0, |i| i + 1);
-        let filters = row![
-            pick_list(self.source_names.as_slice(), Some(source), Message::Source)
-                .width(FillPortion(3))
-                .text_size(13)
-                .padding([8, 9])
-                .style(style::select),
-            pick_list(
-                self.kind_names.as_slice(),
-                Some(&self.kind_names[kind_idx]),
-                Message::Kind
-            )
-            .width(FillPortion(2))
-            .text_size(13)
-            .padding([8, 9])
-            .style(style::select)
-        ]
-        .spacing(8);
-        let count = self.results.len();
-        let title = row![
-            heading("Catalog", 26),
-            Space::new().width(Fill),
-            mono(format!(
-                "{count} {}",
-                if count == 1 { "result" } else { "results" }
-            ))
-            .color(SOFT)
-        ]
-        .align_y(Center);
-        let start = self.selected / PAGE_SIZE * PAGE_SIZE;
-        let mut rows = Column::new().spacing(3).width(Fill);
-        for (i, &index) in self.results.iter().enumerate().skip(start).take(PAGE_SIZE) {
-            let entry = &self.catalog.entries[index];
-            let selected = i == self.selected;
-            let tone = if selected { Tone::Selected } else { Tone::List };
-            let source = self
-                .catalog
-                .source(&entry.source)
-                .map_or(entry.source.as_str(), |s| s.name.as_str());
-            let labels = column![
-                heading(&entry.name, 16),
-                text(format!("{}  ·  {source}", entry.kind))
-                    .size(12)
-                    .color(if selected { STEEL } else { SOFT })
-            ]
-            .spacing(3);
-            rows = rows.push(
-                button(labels)
-                    .padding([10, 12])
-                    .width(Fill)
-                    .on_press(Message::Select(i))
-                    .style(move |t, s| tone.button(t, s)),
-            );
-        }
-        if count == 0 {
-            rows = rows.push(
-                column![
-                    heading("No matching components", 19),
-                    text("Try another search or clear the source and type filters.")
-                        .size(14)
-                        .color(SOFT),
-                    control("Clear filters", Tone::Light, Some(Message::Clear))
-                ]
-                .spacing(12)
-                .padding(8),
-            );
-        }
-        let body = column![
-            container(column![title, filters].spacing(14)).padding([20, 18]),
-            divider(LINE),
-            scrollable(rows.padding(8)).id("results").height(Fill)
-        ];
-        if count <= PAGE_SIZE {
-            return body.into();
-        }
-        let end = (start + PAGE_SIZE).min(count);
-        let pager = row![
-            control(
-                "Previous",
-                Tone::Light,
-                (start > 0).then(|| Message::Select(start - PAGE_SIZE))
-            ),
-            container(mono(format!("{}–{end}", start + 1)).color(SOFT)).center_x(Fill),
-            control(
-                "Next",
-                Tone::Light,
-                (end < count).then_some(Message::Select(end))
-            )
-        ]
-        .align_y(Center);
-        body.push(divider(LINE))
-            .push(container(pager).padding([10, 16]))
-            .into()
-    }
-
-    fn detail<'a>(&'a self, entry: &'a Entry) -> View<'a> {
-        let mut contents = Column::new().spacing(18).width(Fill);
-        if let Some(notice) = &self.notice {
-            contents = contents.push(
-                container(heading(notice, 15))
-                    .padding(12)
-                    .width(Fill)
-                    .style(|_| panel(CREAM, INK)),
-            );
-        }
-        let (content, actions): (View<'_>, View<'_>) = match &self.stage {
-            Stage::Review {
-                plan,
-                file,
-                content_page,
-            } => (
-                self.review(entry, plan, *file, *content_page),
-                row![
-                    control("Back", Tone::Dark, Some(Message::Back)),
-                    Space::new().width(Fill),
-                    control(
-                        "Install changes",
-                        Tone::Primary,
-                        plan.is_installable().then_some(Message::Install)
-                    )
-                ]
-                .align_y(Center)
-                .into(),
-            ),
-            _ => {
-                let mut config = column![
-                    mono(format!("{}  /  {}", entry.kind, entry.category)).color(STEEL),
-                    heading(&entry.name, 36),
-                    text(&entry.description)
-                        .size(17)
-                        .wrapping(text::Wrapping::WordOrGlyph),
-                    divider(SOFT),
-                    heading("Upstream source", 19)
-                ]
-                .spacing(12);
-                if let Some(source) = self.catalog.source(&entry.source) {
-                    config = config.push(source_link(&source.repository, SourceLink::Repository));
-                    for (i, v) in entry.variants.iter().enumerate() {
-                        let path = if v.upstream_path().is_empty() {
-                            "/"
-                        } else {
-                            v.upstream_path()
-                        };
-                        let link =
-                            source_link(format!("{}  /  {path}", v.format), SourceLink::Variant(i));
-                        config = config.push(link);
-                        if let (Some(repo), Some(rev)) = (&v.repository, &v.revision) {
-                            config =
-                                config.push(mono(format!("Payload: {repo} @ {rev}")).color(STEEL));
-                        }
-                        if let Some(note) = &v.notice {
-                            config = config.push(text(note).size(14).color(CREAM));
-                        }
-                    }
-                    config = config.push(source_link(
-                        format!("Revision  {}", source.revision),
-                        SourceLink::Revision,
-                    ));
-                }
-                let project = self
-                    .project
-                    .as_ref()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|| {
-                        "Choose the project that will receive these files.".to_owned()
-                    });
-                config = config
-                    .push(divider(SOFT))
-                    .push(heading("Install in project", 22))
-                    .push(
-                        row![
-                            text("Target").size(14).width(80),
-                            pick_list(&Target::ALL[..], Some(self.target), Message::Target)
-                                .padding([7, 12])
-                                .text_size(14)
-                                .style(style::select)
-                        ]
-                        .align_y(Center),
-                    )
-                    .push(
-                        row![
-                            text("Folder").size(14).width(80),
-                            control(
-                                if self.project.is_some() {
-                                    "Change folder"
-                                } else {
-                                    "Choose folder"
-                                },
-                                Tone::Dark,
-                                (!matches!(
-                                    self.stage,
-                                    Stage::ChoosingFolder | Stage::Installing { .. }
-                                ))
-                                .then_some(Message::ChooseFolder)
-                            )
-                        ]
-                        .align_y(Center),
-                    )
-                    .push(mono(project).color(STEEL));
-                let (label, action) = match self.stage {
-                    Stage::ChoosingFolder => ("Choosing folder…", None),
-                    Stage::Previewing => ("Building preview…", None),
-                    Stage::Installing {
-                        close_after: Some(_),
-                    } => ("Finishing install before closing…", None),
-                    Stage::Installing { .. } => ("Installing…", None),
-                    _ => (
-                        "Preview changes",
-                        self.project.as_ref().map(|_| Message::Preview),
-                    ),
+            .push(responsive(move |size| {
+                let review = matches!(self.stage, Stage::Review { .. });
+                let compact = size.width < 1000.0;
+                let list_width = if compact { 316.0 } else { 356.0 };
+                let rail_width = if compact { 0.0 } else { 182.0 };
+                let narrow_detail = if review {
+                    compact
+                } else {
+                    size.width - list_width - rail_width - 1.0 < 580.0
                 };
-                let mut actions = row![].align_y(Center);
-                if matches!(self.stage, Stage::Previewing) {
-                    actions = actions.push(control("Back", Tone::Dark, Some(Message::Back)));
-                }
-                (
-                    config.into(),
-                    actions
-                        .push(Space::new().width(Fill))
-                        .push(control(label, Tone::Primary, action))
+                let detail = match self.results.get(self.selected) {
+                    Some(&i) => self.detail(&self.catalog.entries[i], i, narrow_detail),
+                    None => container(text("No component selected").size(16).color(MUTED))
+                        .center(Fill)
                         .into(),
-                )
-            }
-        };
-        contents = contents.push(content);
-        column![
-            scrollable(container(contents).width(Fill).padding(24))
-                .height(Fill)
-                .id("detail"),
-            divider(SOFT),
-            container(actions).width(Fill).padding([14, 24])
-        ]
-        .into()
-    }
-
-    fn review<'a>(
-        &'a self,
-        entry: &'a Entry,
-        plan: &'a Plan,
-        index: usize,
-        page: usize,
-    ) -> View<'a> {
-        let mut body = column![
-            mono(format!("{}  /  {}", entry.kind, entry.name)).color(STEEL),
-            heading("Review changes", 30),
-            text(format!("{}  ·  {}", plan.target(), plan.compatibility())).size(16),
-            mono(plan.project().display().to_string()),
-        ]
-        .spacing(12);
-        for note in plan.notes() {
-            body = body.push(text(note).size(14).wrapping(text::Wrapping::WordOrGlyph));
-        }
-        let files = plan.files();
-        if files.is_empty() {
-            return body.into();
-        }
-        if files.iter().all(|f| f.action() == Action::Unchanged) {
-            body = body.push(heading("Everything is already up to date.", 16));
-        }
-        let mut paths = Column::new().spacing(4).width(Fill);
-        for (i, change) in files.iter().enumerate() {
-            let selected = i == index;
-            let path = row![
-                mono(change.action().to_string()).width(95),
-                mono(change.path().display().to_string()).width(Fill)
-            ]
-            .spacing(8);
-            paths = paths.push(
-                button(path)
+                };
+                let detail = container(detail)
                     .width(Fill)
-                    .padding([7, 10])
-                    .on_press(Message::SelectFile(i))
-                    .style(move |t, s| {
-                        if selected { Tone::Light } else { Tone::Dark }.button(t, s)
-                    }),
-            );
-        }
-        body = body
-            .push(divider(SOFT))
-            .push(heading(format!("Project files ({})", files.len()), 20));
-        body = if files.len() > 5 {
-            body.push(scrollable(paths).id("paths").height(170))
-        } else {
-            body.push(paths)
-        };
-        if let Some(change) = files.get(index) {
-            let parts = part_count(change);
-            body = body
-                .push(mono(plan.project().join(change.path()).display().to_string()).color(STEEL));
-            if change.executable() {
-                body = body.push(mono("Proposed file is executable.").color(STEEL));
-            }
-            if parts > 1 {
-                body = body.push(
-                    row![
-                        control(
-                            "Previous part",
-                            Tone::Dark,
-                            (page > 0).then_some(Message::MovePart(-1))
-                        ),
-                        container(mono(format!("{} of {parts}", page + 1))).center_x(Fill),
-                        control(
-                            "Next part",
-                            Tone::Dark,
-                            (page + 1 < parts).then_some(Message::MovePart(1))
-                        )
-                    ]
-                    .align_y(Center),
-                );
-            }
-            for (label, data) in [
-                ("Current", change.before()),
-                ("Proposed", Some(change.after())),
-            ] {
-                let label = data.map_or_else(
-                    || label.to_owned(),
-                    |bytes| format!("{label}  ·  {} bytes", bytes.len()),
-                );
-                body = body.push(heading(label, 17)).push(
-                    container(mono(content_part(data, page)))
-                        .padding(14)
-                        .width(Fill)
-                        .style(|_| panel(CREAM, INK)),
-                );
-            }
-        }
-        body.into()
+                    .height(Fill)
+                    .style(|_| panel(WHITE, INK));
+                if review {
+                    return detail.into();
+                }
+                let mut panes = row![];
+                if !compact {
+                    panes = panes.push(
+                        container(self.type_navigation())
+                            .width(rail_width)
+                            .height(Fill)
+                            .style(|_| panel(NAV, NAV_TEXT)),
+                    );
+                }
+                panes
+                    .push(
+                        container(self.catalog_results(compact))
+                            .width(list_width)
+                            .height(Fill)
+                            .style(|_| panel(RAIL, INK)),
+                    )
+                    .push(
+                        container(Space::new().width(1))
+                            .height(Fill)
+                            .style(|_| panel(LINE, LINE)),
+                    )
+                    .push(detail)
+                    .height(Fill)
+                    .into()
+            }))
+            .into()
     }
 }
 
@@ -475,9 +228,7 @@ fn shortcut_guide() -> View<'static> {
             "{cmd}+F   Search     {alt}+Up/Down   Select result"
         )),
         mono(format!("{cmd}+1   Codex      {cmd}+2   Claude Code")),
-        mono(format!(
-            "{cmd}+O   Folder     {cmd}+Enter   Preview changes"
-        )),
+        mono(format!("{cmd}+O   Folder     {cmd}+Enter   Review changes")),
     ]
     .spacing(3)
     .width(Fill);
@@ -493,8 +244,8 @@ fn shortcut_guide() -> View<'static> {
         container(row![browse, review].spacing(16))
             .width(Fill)
             .padding([10, 24])
-            .style(|_| panel(CREAM, INK)),
-        divider(LINE)
+            .style(|_| panel(RAIL, INK)),
+        divider()
     ]
     .into()
 }

@@ -28,11 +28,11 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Refresh and verify upstream snapshots
-        run: |
-          python3 -B -m unittest discover -s scripts
-          python3 scripts/refresh_catalog.py --latest --cache-dir "$RUNNER_TEMP/marketplace-upstreams"
-          python3 scripts/refresh_catalog.py --check --cache-dir "$RUNNER_TEMP/marketplace-upstreams"
+      - name: Refresh upstream snapshots
+        run: python3 scripts/refresh_catalog.py --latest --cache-dir "$RUNNER_TEMP/marketplace-upstreams"
+
+      - name: Verify the catalog and install pinned components
+        run: ./scripts/verify-upstream.sh --cache-dir "$RUNNER_TEMP/marketplace-upstreams"
 
       - name: Test the app against the refreshed index
         run: cargo test --locked --no-default-features --lib

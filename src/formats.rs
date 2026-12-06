@@ -9,6 +9,18 @@ mod mcp;
 mod packages;
 mod prompts;
 
+pub(crate) fn unsupported_reason(kind: Kind, target: Target) -> Option<&'static str> {
+    match (kind, target) {
+        (Kind::Sandbox, _) => Some(
+            "This upstream sandbox launcher requires provider access and separate runtime setup. It has no project-local install through the marketplace.",
+        ),
+        (Kind::Mod, Target::Codex) => Some(
+            "Codex does not load Claude Code TypeScript function hooks. The mod needs a Codex-specific implementation.",
+        ),
+        _ => None,
+    }
+}
+
 pub(crate) fn render(
     planner: &mut Planner,
     entry: &Entry,
@@ -16,10 +28,7 @@ pub(crate) fn render(
     files: &[LoadedFile],
     target: Target,
 ) -> Result<(), InstallError> {
-    if matches!(
-        entry.kind,
-        Kind::Mod | Kind::Plugin | Kind::Sandbox | Kind::Template
-    ) {
+    if matches!(entry.kind, Kind::Mod | Kind::Plugin | Kind::Template) {
         return packages::render(planner, entry, variant, files, target);
     }
     let Some(primary) = files.iter().find(|file| file.path == variant.path) else {
