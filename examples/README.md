@@ -14,7 +14,7 @@ Pick a project to try in Codex or Claude Code. Each walkthrough includes a small
 
 1. Copy the walkthrough’s entire `starter/` folder to a separate project folder, including hidden files. Each walkthrough gives paths relative to that copy.
 2. Open agentography and search for the component. **Documentation** shows its upstream instructions. **Source** identifies the repository, pinned revision, and definition file. The app needs network access to fetch the pinned files.
-3. Select **Choose project folder** (or **Change folder**). Use **Add project…** if the copy is new, select the target in its row, then choose **Use project**.
+3. Select **Choose destination** (or **Change**), then **Project**. Use **Add project…** if the copy is new, select the target in its row, then choose **Use project**.
 4. Open **Review changes**. Compare **Current** with **Proposed** and check the paths and notes in the walkthrough. Select **Install changes**, then open the copied project in the indicated coding assistant to try the prompt or action.
 
 For app setup and screenshots, see the [desktop app guide](../README.md#install-the-desktop-app).

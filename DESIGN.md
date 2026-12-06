@@ -105,7 +105,9 @@ This page is the token summary. Install the full system (48 React components, th
 
 ## Native marketplace catalog
 
-The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. Spell `agentography` in lowercase wherever the name appears. The mark shows a globe above an open book. The globe stays green (`#207A73`) in both appearances. The book is navy (`#202C3D`) on light backgrounds in `assets/new-logo.svg` and light neutral (`#F5F5F7`) on dark backgrounds in `assets/new-logo-dark.svg`. Keep controls, selections, focus indicators and status messages monochrome.
+The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. Spell `agentography` in lowercase wherever the name appears. Keep controls, selections, focus indicators and status messages monochrome.
+
+Use the Field Guide mark in both appearances. Its fanned ivory pages (`#F8ECD4`) reveal a detective in silhouette against a pine-green tile (`#0C3029`). The header, README and Linux launcher use `assets/app-icon.svg`. Render the window, macOS and Windows icons from the same artwork, keeping its transparent corners.
 
 | Native role | Light | Dark |
 | --- | --- | --- |
@@ -120,17 +122,21 @@ The Iced desktop app uses the following palette in place of the web accent, stat
 | Pane divider | `#dedee2` | `#303033` |
 | Input and picker outline, scrollbar thumb | `#808085` | `#828287` |
 
+Use bundled **Inter** for interface text and Markdown prose. Use medium weight for control labels and semibold for headings and selected items. Start at 100% zoom and let the existing shortcuts scale the interface from 80% to 150%.
+
 Use the type rail to navigate, then scan a flat list of results. An unframed icon and a semibold name lead each row, followed by its description and quieter source or topic. Mark the selected result with a 3 px leading bar and a neutral fill. Give the active type a filled row and a stronger label. Keep search, filters and counts above the list. Choosing a task category reveals its topics, and the Source tab preserves the original catalog category. Below 1000 px wide, a type picker replaces the rail. When the list and inspector no longer fit side by side, show one pane at a time. Opening a result shows its details, and returning to the list preserves the search and selection. Base these layouts on the space available after zoom so larger text gets the same treatment as a smaller window.
 
-Use plain labels for inspector metadata and a 2 px underline for the active tab. Underline links embedded in prose. Use JetBrains Mono for code, paths and exact file previews. File review uses the full window and names each file action and compatibility outcome in words. Mark the selected file with the same leading bar as catalog results. Give the next action a solid, high-contrast button.
+Use plain labels for inspector metadata and a 2 px underline for the active tab. Underline links embedded in prose. Use bundled **JetBrains Mono** for inline code, code blocks, paths and exact file previews. File review uses the full window. Name the scope (**Project** or **Global**), the target and the resolved destination path alongside the proposed files. Show each file action and compatibility outcome in words. Mark the selected file with the same leading bar as catalog results. Give the next action a solid, high-contrast button. While a review is being prepared, returning to the catalog or focusing search cancels that review. Keep the catalog visible when the previous request finishes.
 
 Invert the highlighted menu option so keyboard and pointer users can locate it. Use a high-contrast outline for the focused search field. Keep text contrast at least 4.5:1 and essential control and state indicators at least 3:1. [Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [Control contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 
-### Project chooser
+### Installation destination
 
-Center the **Choose project** sheet over the catalog. Use the native menu surface and place the component name below the heading so long names can wrap. Give the **Project** column the available width. Show each recent folder’s name above its path in JetBrains Mono. Align **Codex** and **Claude Code** over equal-width target cells. Use the whole cell as the hit area, a ring for an available choice and a filled radio dot for the single selected destination. Give keyboard focus its own visible outline.
+Center the destination chooser over the catalog and show the component name below the heading. Offer **Project** for a chosen folder and **Global** for this user's installation of the selected target. Keep the project workflow as the initial choice. Selecting Global is an explicit action. Show the resolved absolute location for the target so users can see where a global change will land.
 
-Keep the heading, column labels and actions visible at 850 × 560 while project rows scroll. **Add project…** opens the platform folder picker and stages the chosen folder with the current target. Offer this action in the empty state. **Cancel** or Escape discards the staged choice. **Use project** returns to the inspector with that destination selected. **Review changes** opens the file preview. Load recent folders from this device so choosing a destination works offline.
+Give recent project folders room to display their names above their paths. Align **Codex** and **Claude Code** over equal-width target cells. Use the whole cell as the hit area, a ring for an available choice and a filled radio dot for the selected destination. Give keyboard focus its own visible outline.
+
+Keep the heading and actions visible while project rows scroll. With an empty project history, **Add project…** is the primary action and receives initial keyboard focus. Enter opens the folder picker. A chosen folder stages the project and target. Confirming the destination returns to the inspector. **Cancel** or Escape discards the staged choice. **Review changes** opens the file preview. Load recent project folders from this device so choosing a project works offline.
 
 ## How to use this file
 

@@ -270,6 +270,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bundled_fonts_cover_interface_text_and_code_in_both_themes() {
+        use iced::advanced::graphics::text::cosmic_text::fontdb;
+
+        let settings = crate::ui::settings();
+        assert_eq!(settings.default_font, Font::with_name("Inter"));
+        let mut bundled = fontdb::Database::new();
+        for bytes in settings.fonts {
+            bundled.load_font_data(bytes.into_owned());
+        }
+        for family in ["Inter", "JetBrains Mono"] {
+            assert!(
+                bundled
+                    .faces()
+                    .any(|face| face.families.iter().any(|(name, _)| name == family))
+            );
+        }
+        for dark in [false, true] {
+            let style = document_text(dark).style;
+            assert_eq!(style.font, Font::with_name("Inter"));
+            assert_eq!(style.inline_code_font, Font::with_name("JetBrains Mono"));
+            assert_eq!(style.code_block_font, Font::with_name("JetBrains Mono"));
+        }
+    }
+
+    #[test]
     fn both_appearances_keep_labels_controls_and_selections_distinct() {
         for dark in [false, true] {
             let theme = theme(dark);

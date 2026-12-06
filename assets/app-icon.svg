@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="name" aria-describedby="detail">
-  <title id="name">agentography</title>
-  <desc id="detail">A globe rises above the pages of an open field guide.</desc>
-  <rect x="8" y="8" width="240" height="240" rx="50" fill="#F5F5F7"/>
-  <path fill="#202C3D" fill-rule="evenodd" d="M26 107Q76 105 120 137V227Q74 195 26 195Z M136 137Q182 105 230 107V195Q180 195 136 227Z"/>
-  <path fill="#207A73" fill-rule="evenodd" d="M73 95A58 58 0 1 1 186 96Q154 104 128 120Q100 103 73 95Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title description">
+  <title id="title">agentography — The Field Guide</title>
+  <desc id="description">An investigator in a fedora, cut into the cover of an ivory book with fanned pages on a pine-green tile.</desc>
+  <rect width="256" height="256" rx="43" fill="#0C3029"/>
+  <g fill="#F8ECD4">
+    <path d="M51 74 V69 Q51 57 64 53 L169 25 Q176 23 176 29 V36 L68 55 Q60 57 59 63 Z"/>
+    <path d="M62 61 L186 43 Q192 42 192 48 V61 L198 61 Q205 61 205 68 V197 Q205 206 198 207 L195 207 V83 Q195 66 182 65 Q120 61 62 61 Z"/>
+    <path fill-rule="evenodd" d="M51 69 Q51 59 61 60 L177 69 Q187 70 187 81 V219 Q187 230 176 229 L62 217 Q51 216 51 204 Z
+      M75 131 Q79 126 95 120 L101 102 Q103 95 109 97 L121 102 Q124 103 127 101 L134 98 Q139 96 141 103 L146 118 Q160 120 165 125 Q159 130 140 133 Q105 138 77 134 Q73 133 75 131 Z
+      M97 143 Q118 145 146 139 Q144 151 137 159 L153 166 Q160 169 162 178 L168 200 L70 190 Q77 177 89 170 L80 159 L102 151 Z"/>
+  </g>
 </svg>

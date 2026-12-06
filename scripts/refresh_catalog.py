@@ -408,9 +408,14 @@ def project_entries(source, snapshot, _cache):
                 continue
             name = path.removeprefix(root + '/').removesuffix(suffix)
             key = (kind, name)
-            assets = ([snapshot.asset(p) for p in snapshot.under(path.removesuffix(suffix))]
-                      if kind == 'skill' else [snapshot.asset(path)])
-            entries[key].append(variant(format, path, assets))
+            if kind == 'skill':
+                directory = path.removesuffix(suffix)
+                bundle = variant(format, path, (snapshot.asset(p) for p in snapshot.under(directory)))
+                if any(within(link, directory) for link in snapshot.links):
+                    bundle['notice'] = 'This package omits linked files from the upstream skill.'
+            else:
+                bundle = variant(format, path, [snapshot.asset(path)])
+            entries[key].append(bundle)
             fields = tomllib.loads(snapshot.read(path).decode()) if suffix == '.toml' else markdown_header(snapshot.read(path))
             metadata[key] = {'name': PurePosixPath(name).name, **fields}
     for (kind, name), variants in entries.items():

@@ -9,7 +9,7 @@ Copy the [starter folder](starter/) to a new location and use the copy as your p
 ## Install the agent
 
 1. In agentography, search for `prompt-regression-tester`. Select the **Agent** from **VoltAgent Codex Subagents** (`voltagent`). Its source is `categories/13-llmops-evals-observability/prompt-regression-tester.toml`, a native Codex definition.
-2. Select **Choose project folder**, add the copy that contains `routing-eval.md`, choose **Codex**, then select **Use project** and **Review changes**.
+2. Select **Choose destination** → **Project**. Use **Add project…** to pick the copy that contains `routing-eval.md`, choose **Codex** in its row, then select **Use project** and **Review changes**.
 3. Expect **Native format** and two additions. Inspect `.codex/agents/prompt-regression-tester.toml` and `.codex/licenses/prompt-regression-tester/LICENSE`. The role specifies `gpt-6.1-sol`, medium reasoning effort and a read-only sandbox. Check whether your Codex setup supports that model.
 4. Select **Install changes**. If your setup requires a different model, edit the `model` field in the installed TOML. Open a fresh Codex chat in the copied project and paste this request.
 

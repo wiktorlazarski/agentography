@@ -124,6 +124,7 @@ struct App {
     selected: usize,
     show_component: bool,
     target: Target,
+    scope: Scope,
     project: Option<PathBuf>,
     recent_projects: Vec<PathBuf>,
     chooser: Option<ProjectChooser>,
@@ -132,6 +133,21 @@ struct App {
     stage: Stage,
     notice: Option<String>,
     show_shortcuts: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Scope {
+    Project,
+    Global,
+}
+
+impl Scope {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Project => "Project",
+            Self::Global => "Global",
+        }
+    }
 }
 
 enum Stage {
@@ -172,6 +188,8 @@ enum Message {
     WindowResized,
     Target(Target),
     ChooseFolder,
+    ChooseScope(Scope),
+    GlobalTarget(Target),
     AddProject,
     SelectProject(usize, Target),
     CancelChooser,
@@ -189,6 +207,7 @@ enum Message {
     Back,
     OpenSource(SourceLink),
     LinkOpened(u64, Result<(), String>),
+    SearchPressed,
     FocusSearch,
     Tab(bool),
     Shortcuts,
@@ -347,6 +366,7 @@ impl App {
             category: None,
             topic: None,
             target: Target::Codex,
+            scope: Scope::Project,
             project: None,
             recent_projects: Vec::new(),
             chooser: None,
@@ -406,12 +426,17 @@ impl App {
         } else {
             self.reveal_selection()
         };
-        if self.results.get(self.selected).copied() == previous {
+        if self.results.get(self.selected).copied() != previous {
+            self.show_sources = false;
+        } else if !matches!(self.stage, Stage::Previewing) {
             return reveal;
         }
+        self.return_to_details(reveal)
+    }
+
+    fn return_to_details(&mut self, navigation: Task<Message>) -> Task<Message> {
         self.invalidate();
-        self.show_sources = false;
-        Task::batch([reveal, top("detail"), self.load_document()])
+        Task::batch([navigation, top("detail"), self.load_document()])
     }
 
     fn load_document(&mut self) -> Task<Message> {
@@ -574,9 +599,21 @@ impl App {
             {
                 self.show_component = self.results.get(self.selected).is_some();
             }
-            Message::ShowCatalog => {
+            Message::SearchPressed if matches!(self.stage, Stage::Previewing) => {
                 self.show_component = false;
-                return self.reveal_selection();
+                return self.return_to_details(Task::none());
+            }
+            Message::ShowCatalog | Message::FocusSearch => {
+                self.show_component = false;
+                let navigation = if matches!(message, Message::FocusSearch) {
+                    Task::batch([top("results"), operation::focus("search")])
+                } else {
+                    self.reveal_selection()
+                };
+                if matches!(self.stage, Stage::Previewing | Stage::Review { .. }) {
+                    return self.return_to_details(navigation);
+                }
+                return navigation;
             }
             Message::WindowResized => return self.reveal_selection(),
             Message::Move(offset) => {
@@ -619,10 +656,17 @@ impl App {
                 return reveal;
             }
             Message::Preview if matches!(self.stage, Stage::Details) => {
-                let (Some(project), Some(&index)) =
-                    (self.project.clone(), self.results.get(self.selected))
-                else {
+                let Some(&index) = self.results.get(self.selected) else {
                     return Task::none();
+                };
+                let project = match self.scope {
+                    Scope::Project => {
+                        let Some(path) = self.project.clone() else {
+                            return Task::none();
+                        };
+                        Some(path)
+                    }
+                    Scope::Global => None,
                 };
                 self.invalidate();
                 self.show_component = true;
@@ -631,9 +675,13 @@ impl App {
                     (self.catalog.clone(), self.target, self.generation);
                 return Task::perform(
                     async move {
-                        install::preview(&catalog, &catalog.entries[index], &project, target)
-                            .map(Arc::new)
-                            .map_err(|e| e.to_string())
+                        let entry = &catalog.entries[index];
+                        match project {
+                            Some(path) => install::preview(&catalog, entry, &path, target),
+                            None => install::preview_global(&catalog, entry, target),
+                        }
+                        .map(Arc::new)
+                        .map_err(|e| e.to_string())
                     },
                     move |p| Message::Previewed(generation, p),
                 );
@@ -772,15 +820,6 @@ impl App {
             Message::LinkOpened(generation, Err(error)) if generation == self.generation => {
                 self.notice = Some(format!("Could not open the upstream link. {error}"))
             }
-            Message::FocusSearch => {
-                self.show_component = false;
-                let focus = Task::batch([top("results"), operation::focus("search")]);
-                if matches!(self.stage, Stage::Review { .. }) {
-                    self.invalidate();
-                    return Task::batch([focus, top("detail"), self.load_document()]);
-                }
-                return focus;
-            }
             Message::Tab(true) => return operation::focus_previous(),
             Message::Tab(false) => return operation::focus_next(),
             Message::Shortcuts => self.show_shortcuts = !self.show_shortcuts,
@@ -875,7 +914,7 @@ mod tests {
         );
 
         let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
-        let action = ui.click("Choose project folder")?;
+        let action = ui.click("Choose destination")?;
         assert!(
             action
                 .bounds()
@@ -917,7 +956,7 @@ mod tests {
         ui.find("1 result")?;
         ui.find("Development  /  Tools")?;
         assert!(
-            ui.find("Choose project folder")?
+            ui.find("Choose destination")?
                 .bounds()
                 .is_within(&iced::Rectangle::with_size(size))
         );
@@ -1331,6 +1370,133 @@ mod tests {
     }
 
     #[test]
+    fn global_choice_reviews_a_custom_root_without_a_project() -> Result<(), iced_test::Error> {
+        use iced::futures::{StreamExt, executor::block_on};
+        use iced_test::{
+            Simulator,
+            runtime::{Action, task},
+        };
+        const FIXTURE: &str = "AGENTOGRAPHY_UI_SCOPE_TEST_DIR";
+
+        // Run with an isolated target configuration without changing the environment of other tests.
+        let Some(directory) = std::env::var_os(FIXTURE) else {
+            let temp = tempfile::tempdir().unwrap();
+            let directory = temp.path().canonicalize().unwrap();
+            let mut root = directory.join("custom-claude");
+            while root.as_os_str().len() < 930 {
+                root.push("nested-configuration-directory");
+            }
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    std::thread::current().name().unwrap(),
+                    "--nocapture",
+                ])
+                .env(FIXTURE, &directory)
+                .env("CLAUDE_CONFIG_DIR", root)
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{}{}",
+                String::from_utf8_lossy(&result.stdout),
+                String::from_utf8_lossy(&result.stderr)
+            );
+            assert_eq!(std::fs::read_dir(directory).unwrap().count(), 0);
+            return Ok(());
+        };
+        let directory = PathBuf::from(directory);
+        let root = PathBuf::from(std::env::var_os("CLAUDE_CONFIG_DIR").unwrap());
+        let size = MIN_WINDOW_SIZE / 1.5;
+        let mut app = catalog_app();
+        let _ = app.update(Message::ChooseFolder);
+        assert_eq!(app.scope, Scope::Project);
+        assert_eq!(app.chooser.as_ref().unwrap().focus, ChooserFocus::Add);
+        for label in ["Global", "Claude Code"] {
+            let mut ui = Simulator::with_size(settings(), size, app.view());
+            ui.click(label)?;
+            for message in ui.into_messages() {
+                let _ = app.update(message);
+            }
+        }
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        ui.find(root.display().to_string())?;
+        ui.click("Use global")?;
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        assert_eq!(app.scope, Scope::Global);
+        assert_eq!(app.project, None);
+        assert_eq!(app.target, Target::ClaudeCode);
+        assert!(app.recent_projects.is_empty());
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        ui.find("Global")?;
+        ui.find(root.display().to_string())?;
+        ui.click("Review changes")?;
+        let message = ui.into_messages().next().unwrap();
+        let mut task = task::into_stream(app.update(message)).unwrap();
+        let Some(Action::Output(result)) = block_on(task.next()) else {
+            panic!("Missing preview result")
+        };
+        let _ = app.update(result);
+        let Stage::Review { plan, .. } = &app.stage else {
+            panic!("Expected a global review: {:?}", app.notice)
+        };
+        assert!(plan.is_global());
+        assert_eq!(plan.destination_root(), root);
+        assert!(!plan.is_installable());
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        ui.find("Global · Claude Code")?;
+        ui.find(root.display().to_string())?;
+        drop(ui);
+        // A short, two-pane window keeps its review body and footer outside the root's scroll area.
+        let size = Size::new(768.0, 374.0);
+        let window = iced::Rectangle::with_size(size);
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        let detail = ui.find(iced_test::selector::id("detail"))?.bounds();
+        assert!(detail.height >= 80.0 && detail.is_within(&window));
+        for label in [
+            "Back to catalog",
+            "Install changes",
+            "Unavailable for this target",
+        ] {
+            let bounds = ui.find(label)?.bounds();
+            assert!(bounds.height > 0.0 && bounds.is_within(&window), "{label}");
+        }
+        let path = ui.find(root.display().to_string())?;
+        let viewport = path.visible_bounds().unwrap();
+        let full_height = path.bounds().height;
+        assert!(full_height > viewport.height);
+        ui.point_at(viewport.center());
+        let status = ui.simulate([iced::Event::Mouse(iced::mouse::Event::WheelScrolled {
+            delta: iced::mouse::ScrollDelta::Pixels {
+                x: 0.0,
+                y: -full_height,
+            },
+        })]);
+        assert_eq!(status, [event::Status::Captured]);
+        drop(ui);
+        assert_eq!(app.update(Message::Install).units(), 0);
+
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::ChooseScope(Scope::Project));
+        let _ = app.update(Message::Escape(event::Status::Ignored));
+        assert_eq!(app.scope, Scope::Global);
+        assert!(matches!(app.stage, Stage::Review { .. }));
+
+        app.recent_projects.push(directory.clone());
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::ChooseScope(Scope::Project));
+        let _ = app.update(Message::SelectProject(0, Target::Codex));
+        let _ = app.update(Message::ConfirmProject);
+        assert_eq!(app.scope, Scope::Project);
+        assert_eq!(app.project.as_deref(), Some(directory.as_path()));
+        assert_eq!(app.target, Target::Codex);
+        assert!(matches!(app.stage, Stage::Details));
+        Ok(())
+    }
+
+    #[test]
     fn changing_folder_supersedes_a_pending_preview() {
         let mut app = catalog_app();
         app.stage = Stage::Previewing;
@@ -1341,6 +1507,131 @@ mod tests {
         let _ = app.update(Message::CancelChooser);
         let _ = app.update(Message::Previewed(previous, Err("late result".into())));
         assert!(matches!(app.stage, Stage::Details) && app.notice.is_none());
+    }
+
+    #[test]
+    fn returning_to_the_catalog_discards_pending_preview_results() {
+        let project = tempfile::tempdir().unwrap();
+        for navigation in [
+            Message::ShowCatalog,
+            Message::FocusSearch,
+            Message::Category("Development".into()),
+        ] {
+            let mut app = catalog_app();
+            let _ = app.update(Message::Query("widget".into()));
+            let _ = app.update(Message::OpenComponent(1));
+            let selected = app.results[app.selected];
+            app.project = Some(project.path().to_owned());
+            let _ = app.update(Message::Preview);
+            assert!(matches!(app.stage, Stage::Previewing));
+            let request = app.generation;
+            let plan = install::preview(
+                &app.catalog,
+                &app.catalog.entries[selected],
+                project.path(),
+                app.target,
+            )
+            .unwrap();
+
+            let _ = app.update(navigation);
+            assert_ne!(app.generation, request);
+            for result in [Ok(Arc::new(plan)), Err("late failure".into())] {
+                let _ = app.update(Message::Previewed(request, result));
+                assert!(matches!(app.stage, Stage::Details));
+                assert!(app.notice.is_none());
+                assert!(!app.show_component);
+                assert_eq!(app.update(Message::Install).units(), 0);
+            }
+            assert_eq!(app.query, "widget");
+            assert_eq!(app.results[app.selected], selected);
+            assert_eq!(app.project.as_deref(), Some(project.path()));
+        }
+    }
+
+    #[test]
+    fn pressing_or_editing_search_discards_the_pending_preview() -> Result<(), iced_test::Error> {
+        use iced::{Event, mouse};
+        use iced_test::{Simulator, selector::id};
+
+        let project = tempfile::tempdir().unwrap();
+        for edit in [false, true] {
+            let mut app = catalog_app();
+            let _ = app.update(Message::Query("widget".into()));
+            let _ = app.update(Message::Sources);
+            let selected = app.results[app.selected];
+            app.project = Some(project.path().to_owned());
+            let _ = app.update(Message::Preview);
+            let request = app.generation;
+            let plan = install::preview(
+                &app.catalog,
+                &app.catalog.entries[selected],
+                project.path(),
+                app.target,
+            )
+            .unwrap();
+
+            if edit {
+                let _ = app.update(Message::Query("widget ".into()));
+            } else {
+                let mut ui = Simulator::with_size(settings(), Size::new(1000.0, 700.0), app.view());
+                let field = ui.find(id("search"))?.bounds();
+                ui.point_at(field.center());
+                ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+                    mouse::Button::Left,
+                ))]);
+                for message in ui.into_messages() {
+                    let _ = app.update(message);
+                }
+            }
+            for result in [Ok(Arc::new(plan)), Err("late failure".into())] {
+                let _ = app.update(Message::Previewed(request, result));
+                assert!(matches!(app.stage, Stage::Details));
+                assert!(app.notice.is_none());
+            }
+            assert_eq!(app.query, if edit { "widget " } else { "widget" });
+            assert_eq!(app.generation, request + 1);
+            assert_eq!(app.results[app.selected], selected);
+            assert!(app.show_sources);
+            assert!(!app.show_component);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn search_clicks_and_drags_keep_the_native_caret_while_typing() -> Result<(), iced_test::Error>
+    {
+        use iced::{Event, Point, mouse};
+        use iced_test::{Simulator, selector::id};
+
+        for previewing in [false, true] {
+            for drag in [false, true] {
+                let mut app = catalog_app();
+                let _ = app.update(Message::Query("widget".into()));
+                if previewing {
+                    app.stage = Stage::Previewing;
+                }
+                let mut ui = Simulator::with_size(settings(), Size::new(1000.0, 700.0), app.view());
+                let field = ui.find(id("search"))?.bounds();
+                ui.point_at(Point::new(field.x + 2.0, field.center_y()));
+                ui.simulate([Event::Mouse(mouse::Event::ButtonPressed(
+                    mouse::Button::Left,
+                ))]);
+                if drag {
+                    let position = field.center();
+                    ui.point_at(position);
+                    ui.simulate([Event::Mouse(mouse::Event::CursorMoved { position })]);
+                }
+                ui.simulate([Event::Mouse(mouse::Event::ButtonReleased(
+                    mouse::Button::Left,
+                ))]);
+                ui.typewrite("abc");
+                for message in ui.into_messages() {
+                    let _ = app.update(message);
+                }
+                assert_eq!(app.query, if drag { "abc" } else { "abcwidget" });
+            }
+        }
+        Ok(())
     }
 
     #[test]

@@ -175,11 +175,7 @@ impl App {
         let component = self.results.get(self.selected).copied();
         let show_detail = self.show_component && component.is_some();
         let review = matches!(self.stage, Stage::Review { .. });
-        let logo_bytes: &[u8] = if self.is_dark() {
-            include_bytes!("../../assets/new-logo-dark.svg")
-        } else {
-            include_bytes!("../../assets/new-logo.svg")
-        };
+        let logo_bytes: &[u8] = include_bytes!("../../assets/app-icon.svg");
         let mut header = row![
             svg(svg::Handle::from_memory(logo_bytes))
                 .width(39)
@@ -324,13 +320,15 @@ fn shortcut_guide(single: bool) -> View<'static> {
         "Ctrl"
     };
     let browse = column![
-        heading("Catalog and project", 15),
+        heading("Catalog and destination", 15),
         mono(format!(
             "{cmd}+F   Search     {alt}+Up/Down   Select result"
         )),
         mono("Enter   Open selected component"),
         mono(format!("{cmd}+1   Codex      {cmd}+2   Claude Code")),
-        mono(format!("{cmd}+O   Folder     {cmd}+Enter   Review changes")),
+        mono(format!(
+            "{cmd}+O   Destination     {cmd}+Enter   Review changes"
+        )),
         mono(format!("{cmd}+Shift+L   Cycle appearance")),
         mono(format!(
             "{zoom_modifier} with + or =, −, 0   Enlarge, reduce, reset text"
@@ -409,11 +407,7 @@ mod tests {
             let _ = app.update(message);
         }
         let mut ui = Simulator::with_size(settings(), size, app.view());
-        assert!(
-            ui.find("Choose project folder")?
-                .bounds()
-                .is_within(&bounds)
-        );
+        assert!(ui.find("Choose destination")?.bounds().is_within(&bounds));
         ui.click("Back to catalog")?;
         for message in ui.into_messages() {
             let _ = app.update(message);
@@ -443,7 +437,7 @@ mod tests {
             let _ = app.update(message);
         }
         let mut ui = Simulator::with_size(settings(), size, app.view());
-        ui.click("Choose project folder")?;
+        ui.click("Choose destination")?;
         assert!(matches!(
             ui.into_messages().next(),
             Some(Message::ChooseFolder)

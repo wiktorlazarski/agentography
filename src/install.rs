@@ -1,3 +1,6 @@
+mod global;
+pub use global::{global_root, preview_global};
+
 use std::{
     collections::BTreeMap,
     fmt,
@@ -94,6 +97,7 @@ impl InstallError {
 pub struct Plan {
     project: PathBuf,
     directory: Dir,
+    global: Option<global::GlobalRoot>,
     target: Target,
     compatibility: Compatibility,
     notes: Vec<String>,
@@ -113,7 +117,26 @@ impl fmt::Debug for Plan {
 
 impl Plan {
     pub fn project(&self) -> &Path {
-        &self.project
+        self.destination_root()
+    }
+
+    pub fn destination_root(&self) -> &Path {
+        self.global
+            .as_ref()
+            .map_or(&self.project, |location| &location.root)
+    }
+
+    pub fn is_global(&self) -> bool {
+        self.global.is_some()
+    }
+
+    fn anchored_path<'a>(&self, path: &'a Path) -> std::borrow::Cow<'a, Path> {
+        match &self.global {
+            Some(location) if !location.prefix.as_os_str().is_empty() => {
+                location.prefix.join(path).into()
+            }
+            _ => path.into(),
+        }
     }
 
     pub fn target(&self) -> Target {
@@ -151,7 +174,7 @@ pub struct Change {
     path: PathBuf,
     before: Option<Snapshot>,
     after: Vec<u8>,
-    executable: bool,
+    requested_executable: bool,
     action: Action,
 }
 
@@ -168,8 +191,19 @@ impl Change {
         &self.after
     }
 
+    /// Reports any proposed Unix execute bit, or the source's executable flag elsewhere.
     pub fn executable(&self) -> bool {
-        self.executable
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            self.requested_executable
+                || self
+                    .before
+                    .as_ref()
+                    .is_some_and(|file| file.permissions.mode() & 0o111 != 0)
+        }
+        #[cfg(not(unix))]
+        self.requested_executable
     }
 
     pub fn action(&self) -> Action {
@@ -191,8 +225,10 @@ impl Planner {
     pub(crate) fn read(&mut self, path: impl AsRef<Path>) -> Result<Option<&[u8]>, InstallError> {
         let path = path.as_ref();
         if !self.observed.contains_key(path) {
-            self.observed
-                .insert(path.to_path_buf(), snapshot(&self.plan.directory, path)?);
+            self.observed.insert(
+                path.to_path_buf(),
+                snapshot(&self.plan.directory, &self.plan.anchored_path(path))?,
+            );
         }
         Ok(self.observed[path]
             .as_ref()
@@ -206,6 +242,12 @@ impl Planner {
         executable: bool,
     ) -> Result<(), InstallError> {
         let path = path.as_ref();
+        let path = if let Some(location) = &self.plan.global {
+            path.strip_prefix(location.project_prefix)
+                .map_err(|_| InstallError::message("This file has no global destination."))?
+        } else {
+            path
+        };
         if self
             .plan
             .files
@@ -228,7 +270,8 @@ impl Planner {
         let action = match &before {
             None => Action::Add,
             Some(file)
-                if file.bytes == data && (!executable || is_executable(&file.permissions)) =>
+                if file.bytes == data
+                    && (!executable || satisfies_executable_request(&file.permissions)) =>
             {
                 Action::Unchanged
             }
@@ -238,7 +281,7 @@ impl Planner {
             path: path.to_path_buf(),
             before,
             after: data,
-            executable,
+            requested_executable: executable,
             action,
         });
         Ok(())
@@ -295,9 +338,11 @@ pub fn preview(
     project: &Path,
     target: Target,
 ) -> Result<Plan, InstallError> {
-    preview_with(catalog, entry, project, target, |source, variant| {
-        catalog::load(source, variant).map_err(|error| InstallError::message(error.to_string()))
-    })
+    preview_with(catalog, entry, project, target, load_variant)
+}
+
+fn load_variant(source: &Source, variant: &Variant) -> Result<Vec<LoadedFile>, InstallError> {
+    catalog::load(source, variant).map_err(|error| InstallError::message(error.to_string()))
 }
 
 fn preview_with(
@@ -309,6 +354,18 @@ fn preview_with(
 ) -> Result<Plan, InstallError> {
     let project = fs::canonicalize(project)?;
     let directory = Dir::open_ambient_dir(&project, ambient_authority())?;
+    build_preview(catalog, entry, target, project, directory, None, load)
+}
+
+fn build_preview(
+    catalog: &Catalog,
+    entry: &Entry,
+    target: Target,
+    project: PathBuf,
+    directory: Dir,
+    global: Option<global::GlobalRoot>,
+    load: impl FnOnce(&Source, &Variant) -> Result<Vec<LoadedFile>, InstallError>,
+) -> Result<Plan, InstallError> {
     let source = catalog
         .source(&entry.source)
         .ok_or_else(|| InstallError::message("Catalog source is missing."))?;
@@ -316,6 +373,7 @@ fn preview_with(
         plan: Plan {
             project,
             directory,
+            global,
             target,
             compatibility: Compatibility::Native,
             notes: Vec::new(),
@@ -335,6 +393,12 @@ fn preview_with(
         planner.unsupported("This entry has no installable artifact.");
         return Ok(planner.plan);
     };
+    if planner.plan.is_global()
+        && let Some(reason) = global::unsupported_reason(entry, source, variant)
+    {
+        planner.unsupported(reason);
+        return Ok(planner.plan);
+    }
     if variant.files.is_empty() {
         planner.unsupported(
             variant
@@ -394,28 +458,76 @@ pub fn apply(plan: &Plan) -> Result<usize, InstallError> {
             "This preview has no supported installation.",
         ));
     }
-    let _guard = lock_project(&plan.project)?;
-    let root = &plan.directory;
-    let project_identity = Handle::from_file(root.try_clone()?.into_std_file())?;
-    let check_project = || {
-        if Handle::from_path(&plan.project).is_ok_and(|handle| handle == project_identity)
-            && fs::canonicalize(&plan.project).is_ok_and(|path| path == plan.project)
-        {
-            Ok(())
-        } else {
-            Err(InstallError::message(
-                "The project folder moved. Preview the changes again.",
-            ))
-        }
+    // Both targets can share an override, and a project can contain that same configuration folder.
+    let destination = plan.destination_root();
+    let lock_root = if plan.is_global()
+        && [".codex", ".agents", ".claude"]
+            .iter()
+            .any(|prefix| destination.ends_with(prefix))
+    {
+        destination.parent().unwrap_or(destination)
+    } else {
+        destination
     };
-    check_project()?;
+    let _guard = lock_project(lock_root)?;
+    let anchor_id = Handle::from_file(plan.directory.try_clone()?.into_std_file())?;
+    let Some(location) = plan
+        .global
+        .as_ref()
+        .filter(|location| !location.prefix.as_os_str().is_empty())
+    else {
+        return apply_files(plan, &plan.directory, || {
+            check_directory_identity(destination, &anchor_id)
+        });
+    };
+    check_directory_identity(&plan.project, &anchor_id)?;
+    if plan.files.is_empty() {
+        return Ok(0);
+    }
+    let mut created = Vec::new();
+    let result = (|| {
+        let root = global::open_destination(
+            &plan.directory,
+            &plan.project,
+            &location.prefix,
+            &mut created,
+        )?;
+        let root_id = Handle::from_file(root.try_clone()?.into_std_file())?;
+        apply_files(plan, &root, || {
+            check_directory_identity(&plan.project, &anchor_id)?;
+            check_directory_identity(destination, &root_id)
+        })
+    })();
+    if result.is_err() {
+        global::remove_created_directories(created);
+    }
+    result
+}
+
+fn check_directory_identity(path: &Path, identity: &Handle) -> Result<(), InstallError> {
+    if Handle::from_path(path).is_ok_and(|handle| &handle == identity)
+        && fs::canonicalize(path).is_ok_and(|canonical| canonical == path)
+    {
+        Ok(())
+    } else {
+        Err(InstallError::message(
+            "The destination folder moved. Preview the changes again.",
+        ))
+    }
+}
+
+fn apply_files(
+    plan: &Plan,
+    root: &Dir,
+    mut check_root: impl FnMut() -> Result<(), InstallError>,
+) -> Result<usize, InstallError> {
+    check_root()?;
     for change in &plan.files {
         check_preimage(root, change)?;
     }
     if !plan.is_installable() {
         return Ok(0);
     }
-
     let staging = cap_tempfile::tempdir_in(root)?;
     #[cfg(unix)]
     {
@@ -440,12 +552,12 @@ pub fn apply(plan: &Plan) -> Result<usize, InstallError> {
                 &name,
                 &change.after,
                 permissions,
-                change.executable,
+                change.requested_executable,
             )?;
             staged.push((change, name, permissions));
         }
         for (change, name, permissions) in staged {
-            check_project()?;
+            check_root()?;
             check_preimage(root, change)?;
             if change.action == Action::Add {
                 staging.hard_link(&name, root, &change.path)?;
@@ -454,6 +566,7 @@ pub fn apply(plan: &Plan) -> Result<usize, InstallError> {
             }
             published.push((change, name, permissions));
         }
+        check_root()?;
         Ok(published.len())
     })();
 
@@ -702,7 +815,7 @@ fn stage(
     Ok(file.metadata()?.permissions())
 }
 
-fn is_executable(permissions: &Permissions) -> bool {
+fn satisfies_executable_request(permissions: &Permissions) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -725,6 +838,7 @@ mod tests {
             plan: Plan {
                 project: path.canonicalize().unwrap(),
                 directory: Dir::open_ambient_dir(path, ambient_authority()).unwrap(),
+                global: None,
                 target: Target::Codex,
                 compatibility: Compatibility::Native,
                 notes: Vec::new(),
@@ -732,6 +846,51 @@ mod tests {
             },
             observed: BTreeMap::new(),
             before_bytes: 0,
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preview_reports_execute_bits_preserved_by_apply() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let project = tempfile::tempdir().unwrap();
+        let mut planner = planner_at(project.path());
+        let cases = [
+            ("owner.txt", 0o700, true),
+            ("group.txt", 0o654, true),
+            ("other.txt", 0o641, true),
+            ("plain.txt", 0o644, false),
+        ];
+        for (name, mode, executable) in cases {
+            let path = project.path().join(name);
+            fs::write(&path, b"old").unwrap();
+            fs::set_permissions(&path, Permissions::from_mode(mode)).unwrap();
+            planner.write(name, b"new".to_vec(), false).unwrap();
+            let change = planner.plan.files().last().unwrap();
+            assert_eq!(change.action(), Action::Modify);
+            assert_eq!(change.executable(), executable, "{name}");
+        }
+        assert_eq!(apply(&planner.plan).unwrap(), cases.len());
+        for (name, mode, _) in cases {
+            let path = project.path().join(name);
+            assert_eq!(fs::read(&path).unwrap(), b"new");
+            assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, mode);
+        }
+    }
+
+    #[test]
+    fn new_and_repeated_installs_preview_the_requested_execute_flag() {
+        let project = tempfile::tempdir().unwrap();
+        for (action, writes) in [(Action::Add, 2), (Action::Unchanged, 0)] {
+            let mut planner = planner_at(project.path());
+            for (name, requested) in [("plain.txt", false), ("executable.txt", true)] {
+                planner.write(name, b"new".to_vec(), requested).unwrap();
+                let change = planner.plan.files().last().unwrap();
+                assert_eq!(change.action(), action);
+                assert_eq!(change.executable(), requested);
+            }
+            assert_eq!(apply(&planner.plan).unwrap(), writes);
         }
     }
 
