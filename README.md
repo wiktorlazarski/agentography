@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-# Engineering Agents Marketplace
+<h1 align="center">Engineering Agents Marketplace</h1>
 
 Find agents, skills, hooks, and other components for Codex and Claude Code. The desktop app lets you read the upstream instructions, choose a project, and see exactly which files an install would add or change.
 
@@ -34,19 +34,15 @@ The installer builds the app from source. You need Git with access to this repos
 sudo apt-get install build-essential libfontconfig1-dev libwayland-dev libx11-dev libxkbcommon-dev pkg-config
 ```
 
+Open a terminal in the folder where you want to keep the source. The command for your platform clones the repository, enters the new `engineering-agents-marketplace` folder, and runs the installer.
+
 ### macOS and Linux
 
-From the directory where you want the checkout, run this one-liner in a terminal.
-
 ```bash
-git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git && ./engineering-agents-marketplace/install.sh
+git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git && cd engineering-agents-marketplace && ./install.sh
 ```
 
-From an existing checkout, run the installer in its root directory.
-
-```bash
-./install.sh
-```
+Already cloned the repository? Run `./install.sh` from its root folder.
 
 On macOS, open **Engineering Agents Marketplace** in Finder under **Applications** or, if that folder is unwritable, under `~/Applications`. On Linux, search for the app by name in your desktop launcher.
 
@@ -54,17 +50,13 @@ The proposed macOS Homebrew distribution is documented in the [Homebrew publishi
 
 ### Windows
 
-From the directory where you want the checkout, run this one-liner in PowerShell.
+Run in PowerShell.
 
 ```powershell
-git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git; if (-not $?) { throw 'Git clone failed.' }; powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\engineering-agents-marketplace\install.ps1
+git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git; if ($?) { Set-Location engineering-agents-marketplace -ErrorAction Stop; powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 }
 ```
 
-From an existing checkout, run the installer in its root directory.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1
-```
+Already cloned the repository? Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1` from its root folder.
 
 Open **Engineering Agents Marketplace** from the Start menu.
 
@@ -86,7 +78,7 @@ The **Appearance** control follows your system by default. Choose **Light** or *
 
 1. Type **Frontend Developer** in **Search components** and choose the result from **Agency Agents**.
 2. Read **Documentation** for the agent’s instructions. Open **Source** to see its GitHub repository, pinned revision, and definition file. You can inspect a component before choosing a project.
-3. Select **Codex** or **Claude Code**, then **Choose project folder**. Pick the project where you use that tool.
+3. Select **Choose project folder**. If your project is missing from the list, select **Add project…** and pick its folder. In that project’s row, choose **Codex** or **Claude Code**, then select **Use project** to return to the component.
 4. Select **Review changes**. This agent comes as Claude Code Markdown. For Claude Code, the review shows a file under `.claude/agents/`. For Codex, it shows the converted TOML under `.codex/agents/`. Select a path to compare **Current** and **Proposed**, and read the notes for any manual setup.
 5. Select **Install changes** to apply the reviewed files. The app reports how many files it changed. If a reviewed file changed on disk, open a fresh review before installing.
 
@@ -122,6 +114,13 @@ Search and filters work offline. To display a source document or build an instal
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark.png">
   <img src="docs/screenshots/catalog.png" alt="The catalog filtered to skills in Testing and review and Test automation, with the selected end-to-end testing skill open">
+</picture>
+
+**Choose a project and target**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark.png">
+  <img src="docs/screenshots/choose-project.png" alt="Project chooser with one row per project and separate columns for Codex and Claude Code">
 </picture>
 
 **Review project changes before installing**

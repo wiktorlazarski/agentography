@@ -1,6 +1,8 @@
 mod appearance;
+mod chooser;
 mod document;
 mod icons;
+mod recent_projects;
 mod style;
 mod view;
 
@@ -11,6 +13,7 @@ use std::{
 };
 
 use appearance::Appearance;
+use chooser::{ChooserFocus, ProjectChooser};
 use engineering_agents_marketplace::{
     catalog::{Catalog, Kind, SearchIndex},
     install::{self, Plan, Target},
@@ -44,6 +47,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             app.preferences_dir = appearance::config_dir();
             if let Some(directory) = &app.preferences_dir {
                 app.appearance = Appearance::load(directory);
+                app.recent_projects = recent_projects::load(directory);
             }
             let task = Task::batch([
                 system::theme().map(Message::InitialTheme),
@@ -70,9 +74,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         },
         ..Default::default()
     })
-    .subscription(|_| {
+    .subscription(|app| {
         Subscription::batch([
-            shortcuts(),
+            if app.chooser.is_some() {
+                chooser::shortcuts()
+            } else {
+                shortcuts()
+            },
             window::close_requests().map(Message::Close),
             system::theme_changes().map(Message::SystemTheme),
         ])
@@ -104,6 +112,9 @@ struct App {
     selected: usize,
     target: Target,
     project: Option<PathBuf>,
+    recent_projects: Vec<PathBuf>,
+    chooser: Option<ProjectChooser>,
+    folder_request: u64,
     generation: u64,
     stage: Stage,
     notice: Option<String>,
@@ -112,7 +123,6 @@ struct App {
 
 enum Stage {
     Details,
-    ChoosingFolder,
     Previewing,
     Review {
         plan: Arc<Plan>,
@@ -145,6 +155,11 @@ enum Message {
     WindowResized,
     Target(Target),
     ChooseFolder,
+    AddProject,
+    SelectProject(usize, Target),
+    CancelChooser,
+    ConfirmProject,
+    ChooserKey(keyboard::key::Named),
     Folder(u64, Option<PathBuf>),
     Preview,
     Previewed(u64, Result<Arc<Plan>, String>),
@@ -295,6 +310,9 @@ impl App {
             topic: None,
             target: Target::Codex,
             project: None,
+            recent_projects: Vec::new(),
+            chooser: None,
+            folder_request: 0,
             generation: 0,
             stage: Stage::Details,
             notice: None,
@@ -429,6 +447,9 @@ impl App {
                 .finish(index, self.results.get(self.selected).copied(), result);
             return self.load_document();
         }
+        if self.chooser.is_some() {
+            return self.update_chooser(message);
+        }
         if matches!(self.stage, Stage::Installing { .. })
             && !matches!(message, Message::Installed(_))
         {
@@ -523,27 +544,14 @@ impl App {
                 self.target = target;
                 return self.load_document();
             }
-            Message::ChooseFolder if !matches!(self.stage, Stage::ChoosingFolder) => {
-                self.invalidate();
-                self.stage = Stage::ChoosingFolder;
-                let generation = self.generation;
-                let mut dialog = rfd::AsyncFileDialog::new().set_title("Choose project folder");
-                if let Some(folder) = &self.project {
-                    dialog = dialog.set_directory(folder);
+            Message::ChooseFolder if self.results.get(self.selected).is_some() => {
+                if matches!(self.stage, Stage::Previewing) {
+                    self.invalidate();
                 }
-                return Task::perform(
-                    async move { dialog.pick_folder().await.map(|f| f.path().to_owned()) },
-                    move |p| Message::Folder(generation, p),
-                );
-            }
-            Message::Folder(generation, folder)
-                if generation == self.generation && matches!(self.stage, Stage::ChoosingFolder) =>
-            {
-                if let Some(folder) = folder {
-                    self.project = Some(folder);
-                }
-                self.stage = Stage::Details;
-                return self.load_document();
+                let chooser = ProjectChooser::new(self);
+                let reveal = chooser.reveal_focus();
+                self.chooser = Some(chooser);
+                return reveal;
             }
             Message::Preview if matches!(self.stage, Stage::Details) => {
                 let (Some(project), Some(&index)) =
@@ -736,7 +744,7 @@ mod tests {
     use super::*;
     use engineering_agents_marketplace::catalog::{Entry, Source};
 
-    fn catalog_app() -> App {
+    pub(super) fn catalog_app() -> App {
         let sources = ["first", "second"].map(|name| Source {
             id: name.into(),
             name: name.into(),
@@ -1119,6 +1127,105 @@ mod tests {
         assert_eq!(app.selected, PAGE_SIZE + 3);
         app.results.clear();
         assert_eq!(app.update(Message::WindowResized).units(), 0);
+    }
+
+    #[test]
+    fn chooser_stages_a_project_and_target_until_confirmed() {
+        let mut app = catalog_app();
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("my-project");
+        std::fs::create_dir(&path).unwrap();
+        let prefs = temp.path().join("settings");
+        app.preferences_dir = Some(prefs.clone());
+
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::ConfirmProject);
+        assert!(app.chooser.is_some());
+        assert_eq!(app.project, None);
+        let _ = app.update(Message::AddProject);
+        let request = app.chooser.as_ref().unwrap().picking.unwrap();
+        let _ = app.update(Message::Folder(request, Some(path.clone())));
+        let _ = app.update(Message::SelectProject(0, Target::ClaudeCode));
+        let _ = app.update(Message::CancelChooser);
+        assert_eq!(app.project, None);
+        assert_eq!(app.target, Target::Codex);
+        assert!(recent_projects::load(&prefs).is_empty());
+
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::AddProject);
+        let next = app.chooser.as_ref().unwrap().picking.unwrap();
+        let _ = app.update(Message::Folder(request, Some(temp.path().to_owned())));
+        assert_eq!(app.chooser.as_ref().unwrap().picking, Some(next));
+        let _ = app.update(Message::Folder(next, Some(path.clone())));
+        let _ = app.update(Message::ChooserKey(keyboard::key::Named::ArrowRight));
+        let _ = app.update(Message::ConfirmProject);
+        assert!(app.chooser.is_none());
+        assert_eq!(app.project.as_deref(), Some(path.as_path()));
+        assert_eq!(app.target, Target::ClaudeCode);
+        assert_eq!(recent_projects::load(&prefs), std::slice::from_ref(&path));
+        assert!(matches!(app.stage, Stage::Details));
+        assert_eq!(std::fs::read_dir(&path).unwrap().count(), 0);
+
+        std::fs::remove_dir(&path).unwrap();
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::ConfirmProject);
+        assert!(app.chooser.as_ref().unwrap().error.is_some());
+    }
+
+    #[test]
+    fn cancelling_the_chooser_restores_an_active_review() {
+        let mut app = catalog_app();
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().to_owned();
+        app.project = Some(path.clone());
+        let plan = Arc::new(
+            install::preview(&app.catalog, &app.catalog.entries[0], &path, app.target).unwrap(),
+        );
+        app.stage = Stage::Review {
+            plan: plan.clone(),
+            file: 0,
+            content_page: 1,
+        };
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::SelectProject(0, Target::ClaudeCode));
+        for message in [
+            Message::Query("other".into()),
+            Message::Back,
+            Message::Install,
+            Message::Shortcuts,
+        ] {
+            let _ = app.update(message);
+        }
+        let _ = app.update(Message::AddProject);
+        let request = app.chooser.as_ref().unwrap().picking.unwrap();
+        let _ = app.update(Message::Folder(request, None));
+        assert_eq!(app.chooser.as_ref().unwrap().selected, Some(0));
+        let _ = app.update(Message::Escape(event::Status::Ignored));
+        assert!(app.chooser.is_none());
+        assert!(app.query.is_empty() && !app.show_shortcuts);
+        assert_eq!(app.target, Target::Codex);
+        assert!(
+            matches!(&app.stage, Stage::Review {plan: reviewed, content_page:1,..} if Arc::ptr_eq(reviewed,&plan))
+        );
+
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::SelectProject(0, Target::ClaudeCode));
+        let _ = app.update(Message::ConfirmProject);
+        assert_eq!(app.target, Target::ClaudeCode);
+        assert!(matches!(app.stage, Stage::Details));
+    }
+
+    #[test]
+    fn changing_folder_supersedes_a_pending_preview() {
+        let mut app = catalog_app();
+        app.stage = Stage::Previewing;
+        let previous = app.generation;
+        let _ = app.update(Message::ChooseFolder);
+        assert!(app.chooser.is_some());
+        assert_ne!(app.generation, previous);
+        let _ = app.update(Message::CancelChooser);
+        let _ = app.update(Message::Previewed(previous, Err("late result".into())));
+        assert!(matches!(app.stage, Stage::Details) && app.notice.is_none());
     }
 
     #[test]

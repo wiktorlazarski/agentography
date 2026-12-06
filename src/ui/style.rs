@@ -155,6 +155,39 @@ pub fn inset(theme: &Theme) -> container::Style {
     rail(theme).border(outline(colors(theme).line))
 }
 
+pub fn chooser_scrim(theme: &Theme) -> container::Style {
+    let alpha = if theme.extended_palette().is_dark {
+        0.72
+    } else {
+        0.36
+    };
+    container::background(Color::BLACK.scale_alpha(alpha))
+}
+
+pub fn chooser_panel(theme: &Theme) -> container::Style {
+    let c = colors(theme);
+    container::background(c.popup)
+        .color(c.ink)
+        .border(outline(c.line).rounded(12))
+        .shadow(iced::Shadow {
+            color: Color::BLACK.scale_alpha(0.20),
+            offset: iced::Vector::new(0.0, 10.0),
+            blur_radius: 28.0,
+        })
+}
+
+pub fn chooser_table(theme: &Theme) -> container::Style {
+    container::Style::default().border(outline(colors(theme).line))
+}
+
+pub fn chooser_radio(theme: &Theme) -> container::Style {
+    container::Style::default().border(outline(colors(theme).edge).rounded(16))
+}
+
+pub fn chooser_focus(theme: &Theme) -> container::Style {
+    container::Style::default().border(outline(foreground(theme)).width(2).rounded(8))
+}
+
 fn outline(color: Color) -> Border {
     Border::default().rounded(6).width(1).color(color)
 }

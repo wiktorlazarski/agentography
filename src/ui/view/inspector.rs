@@ -221,14 +221,13 @@ impl App {
     }
 
     fn install_controls(&self) -> View<'_> {
-        let busy = matches!(self.stage, Stage::ChoosingFolder | Stage::Installing { .. });
+        let busy = matches!(self.stage, Stage::Installing { .. });
         let target = pick_list(&Target::ALL[..], Some(self.target), Message::Target)
             .padding([7, 9])
             .text_size(13)
             .style(style::select)
             .menu_style(style::menu);
         let (label, icon, action) = match self.stage {
-            Stage::ChoosingFolder => ("Choosing folder…", Icon::Folder, None),
             Stage::Previewing => ("Building review…", Icon::Review, None),
             Stage::Installing {
                 close_after: Some(_),

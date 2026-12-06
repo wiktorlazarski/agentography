@@ -1,5 +1,8 @@
 mod browse;
+mod chooser;
 mod inspector;
+
+pub(super) use chooser::reveal_project;
 
 use std::{borrow::Cow, fmt::Write, path::Path};
 
@@ -185,7 +188,7 @@ impl App {
         .center_y(60)
         .padding([0, 20])
         .style(style::canvas);
-        column![header, divider()]
+        let marketplace = column![header, divider()]
             .extend(self.show_shortcuts.then(shortcut_guide))
             .push(responsive(move |size| {
                 let review = matches!(self.stage, Stage::Review { .. });
@@ -234,8 +237,20 @@ impl App {
                     .push(detail)
                     .height(Fill)
                     .into()
-            }))
+            }));
+        if let Some(chooser) = &self.chooser {
+            let component = self
+                .results
+                .get(self.selected)
+                .map(|&i| &self.catalog.entries[i]);
+            stack![
+                chooser::backdrop(marketplace.into()),
+                chooser.view(component)
+            ]
             .into()
+        } else {
+            stack![marketplace].into()
+        }
     }
 }
 

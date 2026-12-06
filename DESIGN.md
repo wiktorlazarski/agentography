@@ -126,6 +126,12 @@ Use plain labels for inspector metadata and a 2 px underline for the active tab.
 
 Invert the highlighted menu option so keyboard and pointer users can locate it. Use a high-contrast outline for the focused search field. Keep text contrast at least 4.5:1 and essential control and state indicators at least 3:1. [Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [Control contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 
+### Project chooser
+
+Center the **Choose project** sheet over the catalog. Use the native menu surface and place the component name below the heading so long names can wrap. Give the **Project** column the available width. Show each recent folder’s name above its path in JetBrains Mono. Align **Codex** and **Claude Code** over equal-width target cells. Use the whole cell as the hit area, a ring for an available choice and a filled radio dot for the single selected destination. Give keyboard focus its own visible outline.
+
+Keep the heading, column labels and actions visible at 850 × 560 while project rows scroll. **Add project…** opens the platform folder picker and stages the chosen folder with the current target. Offer this action in the empty state. **Cancel** or Escape discards the staged choice. **Use project** returns to the inspector with that destination selected. **Review changes** opens the file preview. Load recent folders from this device so choosing a destination works offline.
+
 ## How to use this file
 
 1. Save this file as `DESIGN.md` in the project root and paste the `tokens.css` block (section 10) into your global stylesheet, or import `https://freedesignmd.com/system/minimalistic.css`, which also contains every component class.
