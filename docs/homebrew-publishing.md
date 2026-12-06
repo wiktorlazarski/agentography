@@ -4,7 +4,7 @@ The formula builds the desktop app on the user’s Mac from a versioned Rust sou
 
 ## Reproduce the source archive
 
-Start in a clean checkout of the final, committed private release source with Python 3.11 or newer. The projector reads the full catalog and review manifest without changing either. It verifies the complete public index and manifest against two frozen SHA-256 digests, including the index’s revision pins and attribution. A mismatch calls for reviewing the changed inputs before approving a new release. [Catalog projector](../scripts/project_release_catalog.py)
+Use Python 3.11 or newer in a clean checkout of the release commit. The projector reads the full catalog and review manifest without changing either. It verifies the complete public index and manifest against two frozen SHA-256 digests, including the index’s revision pins and attribution. A mismatch calls for reviewing the changed inputs before approving a new release. [Catalog projector](../scripts/project_release_catalog.py)
 
 Run the tests and package into a new directory outside the checkout. For v0.1.0 the packager writes 37 named build inputs plus the two reviewed catalog files, with fixed order, permissions, and timestamps. [Source packager](../scripts/package_release_source.py)
 

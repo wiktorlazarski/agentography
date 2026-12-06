@@ -64,7 +64,7 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
 
 ### 🍺 Homebrew on macOS
 
-Homebrew builds the app from the tagged Rust source. Install it and launch it from Terminal.
+Homebrew builds the app from the tagged Rust source. We tested the formula on Apple Silicon and Intel Macs running macOS 15. Install it and launch it from Terminal.
 
 ```bash
 brew install wiktorlazarski/tap/agentography
@@ -77,7 +77,7 @@ The public v0.1.0 catalog includes 184 reviewed agent, skill, and command varian
 
 ### 🛠️ Build from a checkout
 
-A checkout of this private repository includes the full catalog on macOS, Linux, and Windows. You need Git, Rust installed via rustup, and the tools for your OS listed below. The checkout selects the pinned Rust version. [Install Rust](https://rustup.rs/)
+You can build the desktop app from a checkout on macOS, Linux, or Windows. You need Git, Rust installed via rustup, and the tools for your OS listed below. The checkout selects the pinned Rust version. [Install Rust](https://rustup.rs/)
 
 | Platform | What you need |
 | --- | --- |
