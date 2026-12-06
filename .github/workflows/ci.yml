@@ -41,7 +41,43 @@ jobs:
         run: cargo test --locked --all-targets
 
       - name: Build desktop binary
-        run: cargo build --locked
+        run: cargo build --release --locked
+
+      - name: Smoke-test app installation on macOS and Linux
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          EAM_INSTALL_BINARY: ${{ github.workspace }}/target/release/engineering-agents-marketplace
+          EAM_INSTALL_APPLICATIONS_DIR: ${{ runner.temp }}/eam-applications
+          XDG_DATA_HOME: ${{ runner.temp }}/eam-share
+        run: |
+          ./install.sh
+          ./install.sh
+          id=io.github.wiktorlazarski.engineering-agents-marketplace
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            bundle="$EAM_INSTALL_APPLICATIONS_DIR/Engineering Agents Marketplace.app"
+            codesign --verify --strict "$bundle"
+            test -s "$bundle/Contents/Resources/Marketplace.icns"
+          else
+            test -x "$XDG_DATA_HOME/$id/engineering-agents-marketplace"
+            test -s "$XDG_DATA_HOME/applications/$id.desktop"
+          fi
+
+      - name: Smoke-test app installation on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          EAM_INSTALL_BINARY: ${{ github.workspace }}/target/release/engineering-agents-marketplace.exe
+          EAM_INSTALL_ROOT: ${{ runner.temp }}/eam-install
+        run: |
+          .\install.ps1
+          .\install.ps1
+          $shortcut = Join-Path $env:EAM_INSTALL_ROOT 'Start Menu\Engineering Agents Marketplace.lnk'
+          $shell = New-Object -ComObject WScript.Shell
+          $link = $shell.CreateShortcut($shortcut)
+          if (-not (Test-Path -LiteralPath $shortcut) -or -not (Test-Path -LiteralPath $link.TargetPath)) {
+            throw 'The Start Menu shortcut is missing or has an invalid target.'
+          }
 
   catalog:
     name: Catalog generator

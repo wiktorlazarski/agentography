@@ -2,6 +2,8 @@ use std::{
     collections::HashMap,
     fmt,
     io::Read,
+    path::Path,
+    sync::LazyLock,
     sync::atomic::{AtomicU64, Ordering},
     thread,
     time::Duration,
@@ -123,47 +125,178 @@ impl Catalog {
         kind: Option<Kind>,
         source: Option<&str>,
     ) -> impl Iterator<Item = &'a Entry> + use<'a> {
-        let tokens: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
-        let mut matches: Vec<_> = self
+        SearchIndex::new(self)
+            .search(query, kind, source)
+            .into_iter()
+            .map(|index| &self.entries[index])
+    }
+
+    /// Downloads only the verified document chosen from the entry's pinned assets.
+    pub fn document(&self, entry: &Entry) -> Result<Option<Document>, LoadError> {
+        let Some((variant, asset, format)) = document_asset(entry) else {
+            return Ok(None);
+        };
+        let source = self.source(&entry.source).ok_or(LoadError::Manifest)?;
+        let (repository, revision) =
+            validated_origin(source, variant, std::slice::from_ref(asset))?;
+        let base = format!("https://raw.githubusercontent.com/{repository}/{revision}");
+        let request = raw_request(&base, asset).timeout(Duration::from_secs(8));
+        let file = download(request, &AtomicU64::new(0), asset)?;
+        let invalid = || LoadError::Document(asset.path.clone());
+        let text = String::from_utf8(file.data).map_err(|_| invalid())?;
+        let markdown = match format {
+            DocumentFormat::Markdown => text,
+            DocumentFormat::CodexAgent => {
+                let mut definition = text.parse::<toml::Table>().map_err(|_| invalid())?;
+                match definition.remove("developer_instructions") {
+                    Some(toml::Value::String(body)) if !body.trim().is_empty() => body,
+                    _ => return Err(invalid()),
+                }
+            }
+        };
+        Ok(Some(Document {
+            path: asset.path.clone(),
+            url: format!(
+                "https://github.com/{repository}/blob/{revision}/{}",
+                url_path(&asset.path)
+            ),
+            markdown,
+        }))
+    }
+}
+
+/// Normalized metadata for repeated searches of one catalog snapshot.
+pub struct SearchIndex {
+    rows: Vec<SearchRow>,
+}
+
+struct SearchRow {
+    name: String,
+    text: String,
+    kind: Kind,
+    source: String,
+}
+
+impl SearchIndex {
+    pub fn new(catalog: &Catalog) -> Self {
+        let rows = catalog
             .entries
             .iter()
-            .filter(|entry| {
-                if kind.is_some_and(|kind| entry.kind != kind)
-                    || source.is_some_and(|source| entry.source != source)
-                {
-                    return false;
-                }
-                if tokens.is_empty() {
-                    return true;
-                }
-                let haystack = format!(
+            .map(|entry| SearchRow {
+                name: entry.name.to_lowercase(),
+                text: format!(
                     "{} {} {} {} {} {}",
                     entry.name,
                     entry.description,
                     entry.category,
                     entry.kind,
                     entry.id,
-                    self.source(&entry.source).map_or("", |s| s.name.as_str()),
+                    catalog
+                        .source(&entry.source)
+                        .map_or("", |s| s.name.as_str()),
                 )
-                .to_lowercase();
-                tokens.iter().all(|token| haystack.contains(token))
+                .to_lowercase(),
+                kind: entry.kind,
+                source: entry.source.clone(),
             })
             .collect();
-        if !tokens.is_empty() {
-            let phrase = tokens.join(" ");
-            matches.sort_by_cached_key(|entry| {
-                let name = entry.name.to_lowercase();
-                if name == phrase {
+        Self { rows }
+    }
+
+    /// Returns indices into the original catalog, with exact and name-only matches first.
+    pub fn search(&self, query: &str, kind: Option<Kind>, source: Option<&str>) -> Vec<usize> {
+        let words: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
+        let phrase = words.join(" ");
+        let mut matches = [const { Vec::new() }; 3];
+        for (index, row) in self.rows.iter().enumerate() {
+            if kind.is_some_and(|kind| row.kind != kind)
+                || source.is_some_and(|source| row.source != source)
+                || !words.iter().all(|word| row.text.contains(word))
+            {
+                continue;
+            }
+            let rank = if words.is_empty() || row.name == phrase {
+                0
+            } else if words.iter().all(|word| row.name.contains(word)) {
+                1
+            } else {
+                2
+            };
+            matches[rank].push(index);
+        }
+        let [mut all, names, other] = matches;
+        all.extend(names);
+        all.extend(other);
+        all
+    }
+}
+
+#[derive(Debug)]
+pub struct Document {
+    pub path: String,
+    pub url: String,
+    pub markdown: String,
+}
+
+#[derive(Clone, Copy)]
+enum DocumentFormat {
+    Markdown,
+    CodexAgent,
+}
+
+fn document_asset(entry: &Entry) -> Option<(&Variant, &Asset, DocumentFormat)> {
+    let files = || {
+        entry
+            .variants
+            .iter()
+            .flat_map(|variant| variant.files.iter().map(move |asset| (variant, asset)))
+    };
+    let primary_markdown = files().find(|(variant, asset)| {
+        let extension = Path::new(&asset.path)
+            .extension()
+            .and_then(|ext| ext.to_str());
+        asset.path == variant.path
+            && (extension.is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown")
+            }) || (extension.is_none()
+                && entry.kind == Kind::Agent
+                && variant.format == Format::ClaudeCode))
+    });
+    let package_document = || {
+        files()
+            .filter_map(|(variant, asset)| {
+                let name = asset.path.rsplit('/').next()?;
+                let rank = if name.eq_ignore_ascii_case("readme.md")
+                    || name.eq_ignore_ascii_case("readme.markdown")
+                {
                     0
-                } else if tokens.iter().all(|token| name.contains(token)) {
+                } else if entry.kind == Kind::Template
+                    && (name.eq_ignore_ascii_case("claude.md")
+                        || name.eq_ignore_ascii_case("agents.md"))
+                {
                     1
                 } else {
-                    2
-                }
-            });
-        }
-        matches.into_iter()
+                    return None;
+                };
+                let depth = asset.path.bytes().filter(|byte| *byte == b'/').count();
+                Some(((rank, depth), variant, asset))
+            })
+            .min_by_key(|(rank, _, _)| *rank)
+            .map(|(_, variant, asset)| (variant, asset))
+    };
+    if let Some((variant, asset)) = primary_markdown.or_else(package_document) {
+        return Some((variant, asset, DocumentFormat::Markdown));
     }
+    if entry.kind == Kind::Agent {
+        return files()
+            .find(|(variant, asset)| {
+                asset.path == variant.path
+                    && variant.format == Format::Codex
+                    && asset.path.ends_with(".toml")
+            })
+            .map(|(variant, asset)| (variant, asset, DocumentFormat::CodexAgent));
+    }
+    None
 }
 
 impl Source {
@@ -226,7 +359,7 @@ pub(crate) struct LoadedFile {
 }
 
 #[derive(Debug, Error)]
-pub(crate) enum LoadError {
+pub enum LoadError {
     #[error("Invalid upstream repository, revision, or asset manifest.")]
     Manifest,
     #[error("Could not download {0} from its pinned upstream revision.")]
@@ -235,6 +368,8 @@ pub(crate) enum LoadError {
     Archive(String),
     #[error("Upstream contents for {0} do not match the catalog snapshot.")]
     Digest(String),
+    #[error("The upstream document {0} could not be read as Markdown.")]
+    Document(String),
     #[error("This upstream bundle exceeds the preview size limit.")]
     TooLarge,
 }
@@ -244,10 +379,19 @@ const MAX_BUNDLE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_COMPRESSED_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_EXPANDED_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
 
-pub(crate) fn load(source: &Source, variant: &Variant) -> Result<Vec<LoadedFile>, LoadError> {
-    if variant.files.is_empty() {
-        return Ok(Vec::new());
-    }
+static RAW_AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
+    ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(20))
+        .timeout_connect(Duration::from_secs(8))
+        .redirects(0)
+        .build()
+});
+
+fn validated_origin<'a>(
+    source: &'a Source,
+    variant: &'a Variant,
+    assets: &[Asset],
+) -> Result<(&'a str, &'a str), LoadError> {
     let (repository, revision) = match (&variant.repository, &variant.revision) {
         (Some(repository), Some(revision)) => (repository, revision),
         (None, None) => (&source.repository, &source.revision),
@@ -264,7 +408,7 @@ pub(crate) fn load(source: &Source, variant: &Variant) -> Result<Vec<LoadedFile>
     if repository.split('/').count() != 2
         || !repository.split('/').all(safe_segment)
         || !hex_length(revision, 40)
-        || variant.files.iter().any(|asset| {
+        || assets.iter().any(|asset| {
             !hex_length(&asset.sha256, 64)
                 || asset.path.split('/').any(|part| {
                     part.is_empty() || part == "." || part == ".." || part.contains(['\\', '\0'])
@@ -273,16 +417,18 @@ pub(crate) fn load(source: &Source, variant: &Variant) -> Result<Vec<LoadedFile>
     {
         return Err(LoadError::Manifest);
     }
+    Ok((repository, revision))
+}
 
+pub(crate) fn load(source: &Source, variant: &Variant) -> Result<Vec<LoadedFile>, LoadError> {
+    if variant.files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (repository, revision) = validated_origin(source, variant, &variant.files)?;
     if variant.files.len() > 24 {
         return load_archive(repository, revision, &variant.files);
     }
     let base = format!("https://raw.githubusercontent.com/{repository}/{revision}");
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(20))
-        .timeout_connect(Duration::from_secs(8))
-        .redirects(0)
-        .build();
     let total = AtomicU64::new(0);
     thread::scope(|scope| {
         let chunk_size = variant.files.len().div_ceil(6);
@@ -290,12 +436,11 @@ pub(crate) fn load(source: &Source, variant: &Variant) -> Result<Vec<LoadedFile>
             .files
             .chunks(chunk_size)
             .map(|assets| {
-                let agent = agent.clone();
                 let (base, total) = (&base, &total);
                 scope.spawn(move || {
                     assets
                         .iter()
-                        .map(|asset| download(&agent, base, total, asset))
+                        .map(|asset| download(raw_request(base, asset), total, asset))
                         .collect::<Result<Vec<_>, _>>()
                 })
             })
@@ -362,14 +507,16 @@ fn load_archive(
         .ok_or_else(archive_error)
 }
 
+fn raw_request(base: &str, asset: &Asset) -> ureq::Request {
+    RAW_AGENT.get(&format!("{base}/{}", url_path(&asset.path)))
+}
+
 fn download(
-    agent: &ureq::Agent,
-    base: &str,
+    request: ureq::Request,
     total: &AtomicU64,
     asset: &Asset,
 ) -> Result<LoadedFile, LoadError> {
-    let response = agent
-        .get(&format!("{base}/{}", url_path(&asset.path)))
+    let response = request
         .call()
         .map_err(|_| LoadError::Download(asset.path.clone()))?;
     read_asset(response.into_reader(), total, asset)
@@ -470,5 +617,51 @@ mod tests {
             .next()
             .unwrap();
         assert_eq!(best.name, "Frontend Developer");
+    }
+
+    #[test]
+    fn document_selection_uses_the_primary_then_the_nearest_readme() {
+        let asset = |path: &str| Asset {
+            path: path.into(),
+            sha256: "a".repeat(64),
+            executable: false,
+            relative_path: None,
+        };
+        let mut entry = Entry {
+            id: "source:example".into(),
+            source: "source".into(),
+            kind: Kind::Skill,
+            category: "Testing".into(),
+            name: "example".into(),
+            description: "Test document discovery".into(),
+            variants: vec![Variant {
+                format: Format::Portable,
+                path: "skill/SKILL.md".into(),
+                files: vec![
+                    asset("skill/references/README.md"),
+                    asset("skill/README.md"),
+                    asset("skill/SKILL.md"),
+                ],
+                notice: None,
+                repository: None,
+                revision: None,
+                upstream_path: None,
+            }],
+        };
+        let (_, selected, format) = document_asset(&entry).unwrap();
+        assert_eq!(selected.path, "skill/SKILL.md");
+        assert!(matches!(format, DocumentFormat::Markdown));
+
+        entry.variants[0].files.pop();
+        let (_, selected, _) = document_asset(&entry).unwrap();
+        assert_eq!(selected.path, "skill/README.md");
+
+        entry.kind = Kind::Agent;
+        let variant = &mut entry.variants[0];
+        variant.format = Format::Codex;
+        variant.path = "agent/reviewer.toml".into();
+        variant.files = vec![asset(&variant.path)];
+        let (_, _, format) = document_asset(&entry).unwrap();
+        assert!(matches!(format, DocumentFormat::CodexAgent));
     }
 }

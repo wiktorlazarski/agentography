@@ -2,34 +2,58 @@ use iced::{
     Border, Color, Font, Theme, color,
     font::Weight,
     theme::Palette,
-    widget::{button, container, pick_list, text_input},
+    widget::{button, container, markdown, pick_list, text_input},
 };
 
-pub const CREAM: Color = color!(0xeeede9);
-pub const INK: Color = color!(0x1b3139);
-pub const SOFT: Color = color!(0x5a6f77);
-pub const STEEL: Color = color!(0x90a5b1);
-pub const LINE: Color = color!(0xc4ccd6);
-pub const BLUE: Color = color!(0x016bc1);
-pub const RED: Color = color!(0xeb1600);
-pub const SANS: Font = Font::with_name("DM Sans");
+pub const WHITE: Color = Color::WHITE;
+pub const INK: Color = color!(0x1d1d1f);
+pub const MUTED: Color = color!(0x6e6e73);
+pub const RAIL: Color = color!(0xf5f5f7);
+pub const LINE: Color = color!(0xe6e6e7);
+pub const EDGE: Color = color!(0xdadadc);
+pub const ACCENT: Color = color!(0xe8f1ff);
+pub const BLUE: Color = color!(0x0b57d0);
+pub const FILL_BLUE: Color = color!(0x1e6ef4);
+pub const SANS: Font = Font::with_name("Inter");
 pub const MEDIUM: Font = Font {
     weight: Weight::Medium,
     ..SANS
 };
-pub const MONO: Font = Font::with_name("DM Mono");
+pub const SEMIBOLD: Font = Font {
+    weight: Weight::Semibold,
+    ..SANS
+};
+pub const MONO: Font = Font::with_name("JetBrains Mono");
 
 pub fn theme() -> Theme {
     Theme::custom(
         "Marketplace",
         Palette {
-            background: CREAM,
+            background: WHITE,
             text: INK,
-            primary: BLUE,
-            danger: RED,
+            primary: FILL_BLUE,
+            danger: color!(0xe9152d),
             ..Palette::LIGHT
         },
     )
+}
+
+pub fn document_text() -> markdown::Settings {
+    let mut style = markdown::Style::from_palette(Palette::LIGHT);
+    style.font = SANS;
+    style.code_block_font = MONO;
+    style.inline_code_font = MONO;
+    style.inline_code_highlight.background = RAIL.into();
+    style.inline_code_color = INK;
+    style.link_color = BLUE;
+    markdown::Settings {
+        h1_size: 24.into(),
+        h2_size: 21.into(),
+        h3_size: 18.into(),
+        code_size: 13.into(),
+        spacing: 12.into(),
+        ..markdown::Settings::with_text_size(15, style)
+    }
 }
 
 pub fn panel(bg: Color, fg: Color) -> container::Style {
@@ -40,9 +64,16 @@ pub fn panel(bg: Color, fg: Color) -> container::Style {
     }
 }
 
-fn outline(color: Color) -> Border {
+pub fn surface(bg: Color, fg: Color, edge: Color, radius: f32) -> container::Style {
+    container::Style {
+        border: outline(edge, radius),
+        ..panel(bg, fg)
+    }
+}
+
+fn outline(color: Color, radius: f32) -> Border {
     Border {
-        radius: 6.into(),
+        radius: radius.into(),
         width: 1.0,
         color,
     }
@@ -52,7 +83,7 @@ fn outline(color: Color) -> Border {
 pub enum Tone {
     Primary,
     Light,
-    Dark,
+    Quiet,
     List,
     Selected,
     Link,
@@ -61,42 +92,27 @@ pub enum Tone {
 impl Tone {
     pub fn button(self, _: &Theme, status: button::Status) -> button::Style {
         let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
-        let (bg, fg, edge) = match self {
-            Self::Primary if status == button::Status::Disabled => {
-                (color!(0x344c55), color!(0xbac7cd), Color::TRANSPARENT)
-            }
-            Self::Primary => (
-                if hot { color!(0xc91500) } else { RED },
-                Color::WHITE,
-                Color::TRANSPARENT,
-            ),
-            Self::Light if status == button::Status::Disabled => (CREAM, SOFT, LINE),
-            Self::Light => (
-                if hot { Color::WHITE } else { CREAM },
-                INK,
-                if hot { BLUE } else { LINE },
-            ),
-            Self::Dark => (if hot { color!(0x284652) } else { INK }, CREAM, STEEL),
-            Self::List => (
-                if hot {
-                    color!(0xe1e5e3)
-                } else {
-                    Color::TRANSPARENT
-                },
-                INK,
-                Color::TRANSPARENT,
-            ),
-            Self::Selected => (INK, CREAM, Color::TRANSPARENT),
-            Self::Link => (
-                Color::TRANSPARENT,
-                if hot { Color::WHITE } else { color!(0x8acaff) },
-                Color::TRANSPARENT,
-            ),
+        let clear = Color::TRANSPARENT;
+        let (bg, fg, edge) = match (self, status) {
+            (Self::Primary, button::Status::Disabled) => (RAIL, MUTED, EDGE),
+            (_, button::Status::Disabled) => (clear, MUTED, clear),
+            (Self::Primary, _) => (if hot { BLUE } else { FILL_BLUE }, WHITE, clear),
+            (Self::Light, _) => (if hot { RAIL } else { WHITE }, INK, EDGE),
+            (Self::Selected, _) => (ACCENT, BLUE, clear),
+            (Self::List | Self::Quiet, _) => (if hot { LINE } else { clear }, INK, clear),
+            (Self::Link, _) => (if hot { ACCENT } else { clear }, BLUE, clear),
         };
         button::Style {
             background: Some(bg.into()),
             text_color: fg,
-            border: outline(edge),
+            border: outline(
+                edge,
+                if matches!(self, Self::List | Self::Selected) {
+                    10.0
+                } else {
+                    18.0
+                },
+            ),
             ..Default::default()
         }
     }
@@ -104,28 +120,34 @@ impl Tone {
 
 pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
     text_input::Style {
-        background: Color::WHITE.into(),
+        background: WHITE.into(),
         value: INK,
-        placeholder: SOFT,
-        border: outline(if matches!(status, text_input::Status::Focused { .. }) {
-            BLUE
-        } else {
-            LINE
-        }),
+        placeholder: MUTED,
+        border: outline(
+            if matches!(status, text_input::Status::Focused { .. }) {
+                FILL_BLUE
+            } else {
+                EDGE
+            },
+            10.0,
+        ),
         ..text_input::default(theme, status)
     }
 }
 
 pub fn select(_: &Theme, status: pick_list::Status) -> pick_list::Style {
     pick_list::Style {
-        background: Color::WHITE.into(),
+        background: WHITE.into(),
         text_color: INK,
-        placeholder_color: SOFT,
-        handle_color: SOFT,
-        border: outline(if status == pick_list::Status::Active {
-            LINE
-        } else {
-            BLUE
-        }),
+        placeholder_color: MUTED,
+        handle_color: MUTED,
+        border: outline(
+            if status == pick_list::Status::Active {
+                EDGE
+            } else {
+                FILL_BLUE
+            },
+            16.0,
+        ),
     }
 }

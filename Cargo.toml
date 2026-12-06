@@ -8,7 +8,7 @@ description = "A desktop marketplace for Codex and Claude Code project component
 
 [features]
 default = ["desktop"]
-desktop = ["dep:iced", "dep:open", "dep:rfd"]
+desktop = ["dep:iced", "dep:open", "dep:rfd", "dep:unicode-properties", "dep:unicode-segmentation", "dep:url"]
 
 [[bin]]
 name = "engineering-agents-marketplace"
@@ -19,7 +19,7 @@ required-features = ["desktop"]
 cap-std = "4"
 cap-tempfile = "4"
 flate2 = "1"
-iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "svg", "thread-pool", "x11", "wayland"] }
+iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "svg", "markdown", "thread-pool", "x11", "wayland"] }
 open = { version = "5", optional = true }
 percent-encoding = "2.3"
 rfd = { version = "0.16", optional = true }
@@ -33,6 +33,9 @@ thiserror = "2"
 toml = "0.9"
 toml_edit = "0.23"
 ureq = "2.12"
+unicode-properties = { version = "0.1", optional = true, default-features = false, features = ["emoji"] }
+unicode-segmentation = { version = "1", optional = true }
+url = { version = "2", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

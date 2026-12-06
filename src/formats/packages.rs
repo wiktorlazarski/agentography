@@ -20,10 +20,6 @@ pub(super) fn render(
     match entry.kind {
         Kind::Plugin | Kind::Mod => plugin(planner, entry, variant, files, target),
         Kind::Template => template(planner, variant, files, target),
-        Kind::Sandbox => {
-            planner.unsupported("This upstream sandbox launcher requires provider access and separate runtime setup. It has no project-local install through the marketplace.");
-            Ok(())
-        }
         _ => Ok(()),
     }
 }
@@ -35,10 +31,6 @@ fn plugin(
     files: &[LoadedFile],
     target: Target,
 ) -> Result<(), InstallError> {
-    if entry.kind == Kind::Mod && target == Target::Codex {
-        planner.unsupported("Codex does not load Claude Code TypeScript function hooks. The mod needs a Codex-specific implementation.");
-        return Ok(());
-    }
     let Some(primary) = files.iter().find(|file| file.path == variant.path) else {
         planner.unsupported("The upstream bundle does not provide a complete plugin manifest.");
         return Ok(());

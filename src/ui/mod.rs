@@ -1,43 +1,61 @@
+mod document;
+mod icons;
 mod style;
 mod view;
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc};
 
 use engineering_agents_marketplace::{
-    catalog::{Catalog, Kind},
+    catalog::{Catalog, Kind, SearchIndex},
     install::{self, Plan, Target},
 };
 use iced::{Size, Subscription, Task, event, keyboard, widget::operation, window};
 
 const PAGE_SIZE: usize = 12;
+const FILE_PAGE_SIZE: usize = 8;
 const ALL_SOURCES: &str = "All sources";
 const ALL_TYPES: &str = "All types";
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let catalog = Arc::new(Catalog::bundled()?);
-    iced::application(move || App::new(catalog.clone()), App::update, App::view)
-        .title("Engineering Agents Marketplace")
-        .theme(style::theme())
-        .font(&include_bytes!("fonts/DM-Sans.ttf")[..])
-        .font(&include_bytes!("fonts/DM-Mono.ttf")[..])
-        .default_font(style::SANS)
-        .window(window::Settings {
-            size: Size::new(1180.0, 790.0),
-            min_size: Some(Size::new(850.0, 560.0)),
-            position: window::Position::Centered,
-            exit_on_close_request: false,
+    iced::application(
+        move || {
+            let mut app = App::new(catalog.clone());
+            let task = app.load_document();
+            (app, task)
+        },
+        App::update,
+        App::view,
+    )
+    .title("Engineering Agents Marketplace")
+    .theme(style::theme())
+    .font(&include_bytes!("fonts/Inter.ttf")[..])
+    .font(&include_bytes!("fonts/JetBrainsMono.ttf")[..])
+    .default_font(style::SANS)
+    .window(window::Settings {
+        size: Size::new(1180.0, 790.0),
+        min_size: Some(Size::new(850.0, 560.0)),
+        position: window::Position::Centered,
+        exit_on_close_request: false,
+        #[cfg(target_os = "linux")]
+        platform_specific: window::settings::PlatformSpecific {
+            application_id: "io.github.wiktorlazarski.engineering-agents-marketplace".into(),
             ..Default::default()
-        })
-        .subscription(|_| {
-            Subscription::batch([shortcuts(), window::close_requests().map(Message::Close)])
-        })
-        .run()?;
+        },
+        ..Default::default()
+    })
+    .subscription(|_| {
+        Subscription::batch([shortcuts(), window::close_requests().map(Message::Close)])
+    })
+    .run()?;
     Ok(())
 }
 
 struct App {
     catalog: Arc<Catalog>,
-    by_id: HashMap<String, usize>,
+    search: SearchIndex,
+    documents: document::Documents,
+    show_sources: bool,
     source_names: Vec<String>,
     kinds: Vec<Kind>,
     kind_names: Vec<String>,
@@ -71,11 +89,16 @@ enum Stage {
 #[derive(Debug, Clone)]
 enum Message {
     Query(String),
+    RetryDocument,
+    DocumentLoaded(usize, document::Result),
+    DocumentLink(String),
+    Sources,
     Source(String),
     Kind(String),
     Clear,
     Select(usize),
     Move(isize),
+    WindowResized,
     Target(Target),
     ChooseFolder,
     Folder(u64, Option<PathBuf>),
@@ -86,6 +109,7 @@ enum Message {
     ScrollDetail(f32),
     Install,
     Installed(Result<usize, String>),
+    Escape(event::Status),
     Back,
     OpenSource(SourceLink),
     LinkOpened(u64, Result<(), String>),
@@ -104,6 +128,9 @@ enum SourceLink {
 
 fn shortcuts() -> Subscription<Message> {
     event::listen_with(|event, status, _| {
+        if matches!(event, event::Event::Window(window::Event::Resized(_))) {
+            return Some(Message::WindowResized);
+        }
         let event::Event::Keyboard(keyboard::Event::KeyPressed {
             key,
             modifiers,
@@ -142,9 +169,7 @@ fn shortcuts() -> Subscription<Message> {
             keyboard::Key::Named(Named::PageUp) => Some(Message::ScrollDetail(-320.0)),
             keyboard::Key::Named(Named::F1) if !repeat => Some(Message::Shortcuts),
             keyboard::Key::Named(Named::Tab) => Some(Message::Tab(modifiers.shift())),
-            keyboard::Key::Named(Named::Escape) if status == event::Status::Ignored => {
-                Some(Message::Back)
-            }
+            keyboard::Key::Named(Named::Escape) if !repeat => Some(Message::Escape(status)),
             _ => None,
         }
     })
@@ -161,12 +186,7 @@ fn reveal_row(id: &'static str, index: usize, count: usize) -> Task<Message> {
 
 impl App {
     fn new(catalog: Arc<Catalog>) -> Self {
-        let by_id = catalog
-            .entries
-            .iter()
-            .enumerate()
-            .map(|(i, e)| (e.id.clone(), i))
-            .collect();
+        let search = SearchIndex::new(&catalog);
         let source_names = std::iter::once(ALL_SOURCES.to_owned())
             .chain(catalog.sources.iter().map(|s| s.name.clone()))
             .collect();
@@ -183,7 +203,9 @@ impl App {
         let results = (0..catalog.entries.len()).collect();
         Self {
             catalog,
-            by_id,
+            search,
+            documents: Default::default(),
+            show_sources: false,
             source_names,
             kinds,
             kind_names,
@@ -210,27 +232,49 @@ impl App {
     fn refilter(&mut self) -> Task<Message> {
         self.invalidate();
         let source = self.source.map(|i| self.catalog.sources[i].id.as_str());
-        self.results = self
-            .catalog
-            .search(&self.query, self.kind, source)
-            .map(|entry| self.by_id[&entry.id])
-            .collect();
+        self.results = self.search.search(&self.query, self.kind, source);
         self.selected = 0;
-        Task::batch([top("results"), top("detail")])
+        self.show_sources = false;
+        Task::batch([top("results"), top("detail"), self.load_document()])
     }
 
-    fn select(&mut self, index: usize) -> Task<Message> {
+    fn load_document(&mut self) -> Task<Message> {
+        if !matches!(self.stage, Stage::Details) {
+            return Task::none();
+        }
+        self.results
+            .get(self.selected)
+            .map_or_else(Task::none, |&i| self.documents.request(&self.catalog, i))
+    }
+
+    fn select(&mut self, index: usize, keyboard: bool) -> Task<Message> {
         if index >= self.results.len() || index == self.selected {
             return Task::none();
         }
         let page_changed = self.selected / PAGE_SIZE != index / PAGE_SIZE;
         self.invalidate();
         self.selected = index;
-        if page_changed {
-            Task::batch([top("results"), top("detail")])
+        self.show_sources = false;
+        let scroll_results = if keyboard {
+            self.reveal_selection()
+        } else if page_changed {
+            top("results")
         } else {
-            top("detail")
+            Task::none()
+        };
+        Task::batch([top("detail"), scroll_results, self.load_document()])
+    }
+
+    fn reveal_selection(&self) -> Task<Message> {
+        if self.results.is_empty() {
+            return Task::none();
         }
+        let start = self.selected / PAGE_SIZE * PAGE_SIZE;
+        reveal_row(
+            "results",
+            self.selected - start,
+            (self.results.len() - start).min(PAGE_SIZE),
+        )
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -241,6 +285,11 @@ impl App {
                 return Task::none();
             }
             return window::close(id);
+        }
+        if let Message::DocumentLoaded(index, result) = message {
+            self.documents
+                .finish(index, self.results.get(self.selected).copied(), result);
+            return self.load_document();
         }
         if matches!(self.stage, Stage::Installing { .. })
             && !matches!(message, Message::Installed(_))
@@ -270,7 +319,8 @@ impl App {
                 self.source = None;
                 return self.refilter();
             }
-            Message::Select(index) => return self.select(index),
+            Message::Select(index) => return self.select(index, false),
+            Message::WindowResized => return self.reveal_selection(),
             Message::Move(offset) => {
                 if let Stage::Review {
                     plan,
@@ -283,14 +333,15 @@ impl App {
                             .saturating_add_signed(offset)
                             .min(plan.files().len() - 1);
                         *content_page = 0;
-                        return reveal_row("paths", *file, plan.files().len());
+                        return reveal_row(
+                            "paths",
+                            *file % FILE_PAGE_SIZE,
+                            (plan.files().len() - *file / FILE_PAGE_SIZE * FILE_PAGE_SIZE)
+                                .min(FILE_PAGE_SIZE),
+                        );
                     }
                 } else {
-                    let new = self.selected.saturating_add_signed(offset);
-                    let select = self.select(new);
-                    let start = self.selected / PAGE_SIZE * PAGE_SIZE;
-                    let count = (self.results.len() - start).min(PAGE_SIZE);
-                    return select.chain(reveal_row("results", self.selected - start, count));
+                    return self.select(self.selected.saturating_add_signed(offset), true);
                 }
             }
             Message::ScrollDetail(y) => {
@@ -299,6 +350,7 @@ impl App {
             Message::Target(target) if target != self.target => {
                 self.invalidate();
                 self.target = target;
+                return self.load_document();
             }
             Message::ChooseFolder if !matches!(self.stage, Stage::ChoosingFolder) => {
                 self.invalidate();
@@ -320,6 +372,7 @@ impl App {
                     self.project = Some(folder);
                 }
                 self.stage = Stage::Details;
+                return self.load_document();
             }
             Message::Preview if matches!(self.stage, Stage::Details) => {
                 let (Some(project), Some(&index)) =
@@ -356,7 +409,7 @@ impl App {
                         self.notice = Some(format!("Preview failed. {error}"));
                     }
                 }
-                return top("detail");
+                return Task::batch([top("detail"), self.load_document()]);
             }
             Message::SelectFile(index) => {
                 if let Stage::Review {
@@ -366,8 +419,12 @@ impl App {
                 } = &mut self.stage
                     && index < plan.files().len()
                 {
+                    let page_changed = *file / FILE_PAGE_SIZE != index / FILE_PAGE_SIZE;
                     *file = index;
                     *content_page = 0;
+                    if page_changed {
+                        return top("paths");
+                    }
                 }
             }
             Message::MovePart(offset) => {
@@ -409,12 +466,31 @@ impl App {
                         "Installation stopped. {error} Preview changes again before installing."
                     ),
                 });
-                return close_after.map_or_else(|| top("detail"), window::close);
+                return close_after.map_or_else(
+                    || Task::batch([top("detail"), self.load_document()]),
+                    window::close,
+                );
             }
-            Message::Back => {
-                self.show_shortcuts = false;
+            Message::Escape(_) if self.show_shortcuts => self.show_shortcuts = false,
+            Message::Escape(event::Status::Ignored) | Message::Back => {
                 self.invalidate();
-                return top("detail");
+                return Task::batch([top("detail"), self.load_document()]);
+            }
+            Message::Sources => self.show_sources = !self.show_sources,
+            Message::RetryDocument => {
+                if let Some(&i) = self.results.get(self.selected) {
+                    self.documents.forget(i);
+                }
+                return self.load_document();
+            }
+            Message::DocumentLink(link) => {
+                let base = self
+                    .results
+                    .get(self.selected)
+                    .and_then(|i| self.documents.get(*i))
+                    .and_then(|doc| doc.as_ref().ok()?.as_ref())
+                    .map(|doc| doc.url.as_str());
+                return self.open_link(&link, base);
             }
             Message::OpenSource(link) => {
                 if let Some(entry) = self
@@ -438,11 +514,7 @@ impl App {
                             source.entry_url(variant)
                         }
                     };
-                    let generation = self.generation;
-                    return Task::perform(
-                        async move { open::that_detached(url).map_err(|e| e.to_string()) },
-                        move |result| Message::LinkOpened(generation, result),
-                    );
+                    return self.open_link(&url, None);
                 }
             }
             Message::LinkOpened(generation, Err(error)) if generation == self.generation => {
@@ -456,11 +528,58 @@ impl App {
         }
         Task::none()
     }
+
+    fn open_link(&self, link: &str, base: Option<&str>) -> Task<Message> {
+        let Some(url) = document::web_link(link, base) else {
+            return Task::done(Message::LinkOpened(
+                self.generation,
+                Err("Only HTTP and HTTPS links can be opened.".into()),
+            ));
+        };
+        let generation = self.generation;
+        Task::perform(
+            async move { open::that_detached(url.as_str()).map_err(|e| e.to_string()) },
+            move |result| Message::LinkOpened(generation, result),
+        )
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escape_dismisses_help_before_leaving_the_review() {
+        let mut catalog = Catalog::bundled().unwrap();
+        catalog.entries[0].variants.clear();
+        let mut app = App::new(Arc::new(catalog));
+        let project = tempfile::tempdir().unwrap();
+        let plan = Arc::new(
+            install::preview(
+                &app.catalog,
+                &app.catalog.entries[0],
+                project.path(),
+                app.target,
+            )
+            .unwrap(),
+        );
+        app.stage = Stage::Review {
+            plan: plan.clone(),
+            file: 2,
+            content_page: 1,
+        };
+        for status in [event::Status::Ignored, event::Status::Captured] {
+            let _ = app.update(Message::Shortcuts);
+            let _ = app.update(Message::Escape(status));
+            assert!(!app.show_shortcuts);
+            assert!(matches!(&app.stage,
+                Stage::Review {plan: reviewed, file: 2, content_page: 1}
+                    if Arc::ptr_eq(reviewed, &plan)
+            ));
+        }
+        let _ = app.update(Message::Escape(event::Status::Ignored));
+        assert!(matches!(app.stage, Stage::Details));
+    }
 
     #[test]
     fn window_close_waits_for_install_completion() {
@@ -480,6 +599,37 @@ mod tests {
                 .as_deref()
                 .is_some_and(|s| s.contains("1 file changed"))
         );
+    }
+
+    #[test]
+    fn loading_documents_coalesces_selections_and_allows_retry() {
+        let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
+        assert_eq!(app.load_document().units(), 1);
+        let first = app.results[0];
+        let _ = app.update(Message::Select(1));
+        let _ = app.update(Message::Select(2));
+        let last = app.results[2];
+        assert_eq!(app.documents.pending, Some(first));
+        let _ = app.update(Message::DocumentLoaded(first, Err("stale".into())));
+        assert!(app.documents.get(first).is_none());
+        assert_eq!(app.documents.pending, Some(last));
+        let _ = app.update(Message::DocumentLoaded(last, Err("offline".into())));
+        assert_eq!(app.load_document().units(), 0);
+        assert!(app.documents.get(last).is_some_and(|doc| doc.is_err()));
+        assert_eq!(app.update(Message::RetryDocument).units(), 1);
+        let _ = app.update(Message::DocumentLoaded(last, Ok(None)));
+        assert!(matches!(app.documents.get(last), Some(Ok(None))));
+        assert_eq!(app.load_document().units(), 0);
+    }
+
+    #[test]
+    fn resizing_reveals_the_current_catalog_selection() {
+        let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
+        let _ = app.update(Message::Select(PAGE_SIZE + 3));
+        assert_eq!(app.update(Message::WindowResized).units(), 1);
+        assert_eq!(app.selected, PAGE_SIZE + 3);
+        app.results.clear();
+        assert_eq!(app.update(Message::WindowResized).units(), 0);
     }
 
     #[test]
