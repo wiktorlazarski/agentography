@@ -1,6 +1,6 @@
 use engineering_agents_marketplace::catalog::Kind;
 use iced::{
-    Color,
+    Color, Theme,
     widget::{Svg, svg},
 };
 
@@ -25,7 +25,7 @@ pub(super) enum Icon {
 }
 
 impl Icon {
-    pub fn draw(self, size: u32, color: Color) -> Svg<'static> {
+    pub fn draw(self, size: u32, color: fn(&Theme) -> Color) -> Svg<'static> {
         let bytes = match self {
             Self::Catalog => outline!("M3 3h7v7H3z m11 0h7v7h-7z M3 14h7v7H3z m11 0h7v7h-7z"),
             Self::Kind(Kind::Agent) => outline!(
@@ -68,6 +68,8 @@ impl Icon {
         svg(svg::Handle::from_memory(bytes))
             .width(size)
             .height(size)
-            .style(move |_, _| svg::Style { color: Some(color) })
+            .style(move |theme, _| svg::Style {
+                color: Some(color(theme)),
+            })
     }
 }

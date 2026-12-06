@@ -1,3 +1,4 @@
+mod appearance;
 mod document;
 mod icons;
 mod style;
@@ -9,11 +10,12 @@ use std::{
     sync::Arc,
 };
 
+use appearance::Appearance;
 use engineering_agents_marketplace::{
     catalog::{Catalog, Kind, SearchIndex},
     install::{self, Plan, Target},
 };
-use iced::{Size, Subscription, Task, event, keyboard, widget::operation, window};
+use iced::{Size, Subscription, Task, event, keyboard, system, theme, widget::operation, window};
 
 const PAGE_SIZE: usize = 12;
 const FILE_PAGE_SIZE: usize = 8;
@@ -21,6 +23,7 @@ const MIN_WINDOW_SIZE: Size = Size::new(850.0, 560.0);
 const ALL_SOURCES: &str = "All sources";
 const ALL_TYPES: &str = "All types";
 const ALL_CATEGORIES: &str = "All categories";
+const ALL_TOPICS: &str = "All topics";
 
 fn settings() -> iced::Settings {
     iced::Settings {
@@ -38,19 +41,27 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     iced::application(
         move || {
             let mut app = App::new(catalog.clone());
-            let task = app.load_document();
+            app.preferences_dir = appearance::config_dir();
+            if let Some(directory) = &app.preferences_dir {
+                app.appearance = Appearance::load(directory);
+            }
+            let task = Task::batch([
+                system::theme().map(Message::InitialTheme),
+                app.load_document(),
+            ]);
             (app, task)
         },
         App::update,
-        App::view,
+        App::themed_view,
     )
     .title("Engineering Agents Marketplace")
-    .theme(style::theme())
     .settings(settings())
     .window(window::Settings {
         size: Size::new(1180.0, 790.0),
         min_size: Some(MIN_WINDOW_SIZE),
         position: window::Position::Centered,
+        // Show the window after the initial system appearance arrives to avoid a light flash.
+        visible: false,
         exit_on_close_request: false,
         #[cfg(target_os = "linux")]
         platform_specific: window::settings::PlatformSpecific {
@@ -60,7 +71,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     })
     .subscription(|_| {
-        Subscription::batch([shortcuts(), window::close_requests().map(Message::Close)])
+        Subscription::batch([
+            shortcuts(),
+            window::close_requests().map(Message::Close),
+            system::theme_changes().map(Message::SystemTheme),
+        ])
     })
     .run()?;
     Ok(())
@@ -68,16 +83,21 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 struct App {
     catalog: Arc<Catalog>,
+    appearance: Appearance,
+    system_theme: theme::Mode,
+    preferences_dir: Option<PathBuf>,
     search: SearchIndex,
     documents: document::Documents,
     show_sources: bool,
     source_names: Vec<String>,
     category_names: Vec<String>,
+    topics_by_category: Vec<Vec<String>>,
     kinds: Vec<Kind>,
     kind_names: Vec<String>,
     kind_counts: HashMap<Kind, usize>,
     source: Option<usize>,
     category: Option<usize>,
+    topic: Option<usize>,
     kind: Option<Kind>,
     query: String,
     results: Vec<usize>,
@@ -106,6 +126,10 @@ enum Stage {
 
 #[derive(Debug, Clone)]
 enum Message {
+    Appearance(Appearance),
+    CycleAppearance,
+    InitialTheme(theme::Mode),
+    SystemTheme(theme::Mode),
     Query(String),
     RetryDocument,
     DocumentLoaded(usize, document::Result),
@@ -113,6 +137,7 @@ enum Message {
     Sources,
     Source(String),
     Category(String),
+    Topic(String),
     Kind(String),
     Clear,
     Select(usize),
@@ -161,6 +186,11 @@ fn shortcuts() -> Subscription<Message> {
         };
         use keyboard::key::Named;
         match key.as_ref() {
+            keyboard::Key::Character("l" | "L")
+                if modifiers.command() && modifiers.shift() && !repeat =>
+            {
+                Some(Message::CycleAppearance)
+            }
             keyboard::Key::Character("f") if modifiers.command() => Some(Message::FocusSearch),
             keyboard::Key::Character("o") if modifiers.command() => Some(Message::ChooseFolder),
             keyboard::Key::Character("1") if modifiers.command() => {
@@ -218,13 +248,24 @@ impl App {
         let mut categories = BTreeMap::new();
         for entry in &catalog.entries {
             *kind_counts.entry(entry.kind).or_default() += 1;
-            categories
-                .entry(entry.category.to_lowercase())
-                .or_insert(&entry.category);
+            let category = entry.discovery_category();
+            let (_, topics) = categories
+                .entry(category.to_lowercase())
+                .or_insert_with(|| (category, BTreeMap::new()));
+            if let Some(topic) = entry.discovery_topic() {
+                topics.entry(topic.to_lowercase()).or_insert(topic);
+            }
         }
-        let category_names = std::iter::once(ALL_CATEGORIES.to_owned())
-            .chain(categories.into_values().cloned())
-            .collect();
+        let mut category_names = vec![ALL_CATEGORIES.to_owned()];
+        let mut topics_by_category = Vec::new();
+        for (category, topics) in categories.into_values() {
+            category_names.push(category.to_owned());
+            topics_by_category.push(
+                std::iter::once(ALL_TOPICS.to_owned())
+                    .chain(topics.into_values().map(str::to_owned))
+                    .collect(),
+            );
+        }
         let mut kinds: Vec<_> = kind_counts.keys().copied().collect();
         kinds.sort_by_key(ToString::to_string);
         let kind_names = std::iter::once(ALL_TYPES.to_owned())
@@ -233,11 +274,15 @@ impl App {
         let results = (0..catalog.entries.len()).collect();
         Self {
             catalog,
+            appearance: Appearance::System,
+            system_theme: theme::Mode::None,
+            preferences_dir: None,
             search,
             documents: Default::default(),
             show_sources: false,
             source_names,
             category_names,
+            topics_by_category,
             kinds,
             kind_names,
             kind_counts,
@@ -247,6 +292,7 @@ impl App {
             kind: None,
             source: None,
             category: None,
+            topic: None,
             target: Target::Codex,
             project: None,
             generation: 0,
@@ -254,6 +300,22 @@ impl App {
             notice: None,
             show_shortcuts: false,
         }
+    }
+
+    fn is_dark(&self) -> bool {
+        match self.appearance {
+            Appearance::System => self.system_theme == theme::Mode::Dark,
+            Appearance::Light => false,
+            Appearance::Dark => true,
+        }
+    }
+
+    fn themed_view(&self) -> iced::Element<'_, Message> {
+        // Keep the OS window in System mode so it continues reporting appearance changes.
+        iced::widget::themer(Some(style::theme(self.is_dark())), self.view())
+            .text_color(|theme| theme.palette().text)
+            .background(|theme| theme.palette().background.into())
+            .into()
     }
 
     fn invalidate(&mut self) {
@@ -269,10 +331,15 @@ impl App {
     fn refilter(&mut self, keep_selection: bool) -> Task<Message> {
         let previous = self.results.get(self.selected).copied();
         let source = self.source.map(|i| self.catalog.sources[i].id.as_str());
-        let category = self.category.map(|i| self.category_names[i + 1].as_str());
+        let discovery = self.category.map(|i| {
+            let topic = self
+                .topic
+                .map(|j| self.topics_by_category[i][j + 1].as_str());
+            (self.category_names[i + 1].as_str(), topic)
+        });
         self.results = self
             .search
-            .search_in_category(&self.query, self.kind, source, category);
+            .search_in_discovery(&self.query, self.kind, source, discovery);
         self.selected = previous
             .filter(|_| keep_selection)
             .and_then(|id| self.results.iter().position(|&i| i == id))
@@ -321,6 +388,34 @@ impl App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::InitialTheme(mode) => {
+                self.system_theme = mode;
+                return window::latest()
+                    .and_then(|id| window::set_mode(id, window::Mode::Windowed));
+            }
+            Message::SystemTheme(mode) => {
+                self.system_theme = mode;
+                return Task::none();
+            }
+            Message::CycleAppearance => {
+                return self.update(Message::Appearance(match self.appearance {
+                    Appearance::System => Appearance::Light,
+                    Appearance::Light => Appearance::Dark,
+                    Appearance::Dark => Appearance::System,
+                }));
+            }
+            Message::Appearance(appearance) => {
+                self.appearance = appearance;
+                if let Some(directory) = &self.preferences_dir
+                    && let Err(error) = appearance.save(directory)
+                {
+                    eprintln!("Could not save the appearance preference: {error}");
+                }
+                return Task::none();
+            }
+            _ => {}
+        }
         // Keep the destination and receipt in view until the filesystem transaction finishes.
         if let Message::Close(id) = message {
             if let Stage::Installing { close_after } = &mut self.stage {
@@ -345,6 +440,7 @@ impl App {
                 Message::Query(_)
                     | Message::Source(_)
                     | Message::Category(_)
+                    | Message::Topic(_)
                     | Message::Kind(_)
                     | Message::Clear
                     | Message::Select(_)
@@ -362,9 +458,21 @@ impl App {
                 return self.refilter(true);
             }
             Message::Category(name) => {
-                self.category = self.category_names[1..]
+                let category = self.category_names[1..]
                     .iter()
                     .position(|label| label == &name);
+                if self.category != category {
+                    self.category = category;
+                    self.topic = None;
+                }
+                return self.refilter(true);
+            }
+            Message::Topic(name) => {
+                self.topic = self.category.and_then(|i| {
+                    self.topics_by_category[i][1..]
+                        .iter()
+                        .position(|label| label == &name)
+                });
                 return self.refilter(true);
             }
             Message::Kind(name) => {
@@ -380,6 +488,7 @@ impl App {
                 self.kind = None;
                 self.source = None;
                 self.category = None;
+                self.topic = None;
                 return self.refilter(false);
             }
             Message::Select(index) => return self.select(index, false),
@@ -634,19 +743,29 @@ mod tests {
             repository: String::new(),
             revision: String::new(),
         });
+        let web = Some(("Development", "Web"));
+        let tools = Some(("Development", "Tools"));
+        let design = Some(("Design", "Prototyping"));
         let entries = [
-            ("Widget Pro", Kind::Agent, "first", "Engineering"),
-            ("Widget", Kind::Agent, "first", "engineering"),
-            ("Widget Helper", Kind::Agent, "second", "Engineering"),
-            ("Designer", Kind::Agent, "first", "Design"),
-            ("Widget Skill", Kind::Skill, "first", "engineering"),
-            ("Unrelated", Kind::Agent, "first", "Engineering"),
+            ("Widget Pro", Kind::Agent, "first", web),
+            ("Widget", Kind::Agent, "first", web),
+            (
+                "Widget Helper",
+                Kind::Agent,
+                "second",
+                Some(("development", "web")),
+            ),
+            ("Designer", Kind::Agent, "first", design),
+            ("Widget Skill", Kind::Skill, "first", tools),
+            ("Unrelated", Kind::Agent, "first", None),
         ]
-        .map(|(name, kind, source, category)| Entry {
+        .map(|(name, kind, source, discovery)| Entry {
             id: name.into(),
             name: name.into(),
             kind,
-            category: category.into(),
+            category: "Engineering".into(),
+            discovery_category: discovery.map(|(category, _)| category.into()),
+            discovery_topic: discovery.map(|(_, topic)| topic.into()),
             source: source.into(),
             description: String::new(),
             variants: Vec::new(),
@@ -697,17 +816,63 @@ mod tests {
     }
 
     #[test]
+    fn minimum_window_browses_category_and_topic_without_typing() -> Result<(), iced_test::Error> {
+        use iced_test::{Simulator, selector::id, simulator::click};
+
+        let mut app = catalog_app();
+        for (facet, option) in [("Category", 2), ("Topic", 1)] {
+            let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+            let bounds = ui.click(id(facet))?.bounds();
+            // Iced paints menu options directly. Each menu row has the picker's height.
+            let position = iced::Point::new(
+                bounds.center_x(),
+                bounds.y + bounds.height * (1.5 + option as f32),
+            );
+            ui.point_at(position);
+            ui.simulate([iced::Event::Mouse(iced::mouse::Event::CursorMoved {
+                position,
+            })]);
+            ui.simulate(click());
+            for message in ui.into_messages() {
+                let _ = app.update(message);
+            }
+        }
+        assert!(app.query.is_empty());
+        assert_eq!(app.results, [4]);
+        let mut ui = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        ui.find("1 result")?;
+        ui.find("Development  /  Tools")?;
+        assert!(
+            ui.find("Choose project folder")?
+                .bounds()
+                .is_within(&iced::Rectangle::with_size(MIN_WINDOW_SIZE))
+        );
+        ui.click("Clear filters")?;
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        assert_eq!(app.results.len(), 6);
+        assert!(
+            Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view())
+                .find(id("Topic"))
+                .is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
     fn facets_keep_the_component_and_query_selects_the_best_match() {
         let mut app = catalog_app();
         assert_eq!(
             app.category_names,
-            [ALL_CATEGORIES, "Design", "Engineering"]
+            [ALL_CATEGORIES, "Design", "Development", "Engineering"]
         );
 
         let _ = app.update(Message::Select(1));
         let _ = app.update(Message::Sources);
         for filter in [
-            Message::Category("Engineering".into()),
+            Message::Category("Development".into()),
+            Message::Topic("Web".into()),
             Message::Source("first".into()),
             Message::Kind(Kind::Agent.to_string()),
         ] {
@@ -715,7 +880,7 @@ mod tests {
             assert_eq!(app.results[app.selected], 1);
             assert!(app.show_sources);
         }
-        assert_eq!(app.results, [0, 1, 5]);
+        assert_eq!(app.results, [0, 1]);
         assert_eq!(app.kind_count(Kind::Agent), 5);
         assert_eq!(app.kind_count(Kind::Hook), 0);
 
@@ -735,14 +900,131 @@ mod tests {
         let _ = app.update(Message::Clear);
         assert_eq!(app.results, [0, 1, 2, 3, 4, 5]);
         assert_eq!(app.selected, 0);
-        assert_eq!((app.category, app.source, app.kind), (None, None, None));
+        assert_eq!(
+            (app.category, app.topic, app.source, app.kind),
+            (None, None, None, None)
+        );
+    }
+
+    #[test]
+    fn switching_categories_replaces_topics_and_browses_legacy_source_categories() {
+        let mut app = catalog_app();
+        let _ = app.update(Message::Category("Development".into()));
+        assert_eq!(
+            app.topics_by_category[app.category.unwrap()],
+            [ALL_TOPICS, "Tools", "Web"]
+        );
+        let _ = app.update(Message::Topic("Web".into()));
+        assert_eq!(app.results, [0, 1, 2]);
+        app.stage = Stage::Previewing;
+        let generation = app.generation;
+        let _ = app.update(Message::Topic("Tools".into()));
+        let _ = app.update(Message::Previewed(generation, Err("outdated".into())));
+        assert_eq!(app.results, [4]);
+        assert!(app.notice.is_none());
+        assert!(matches!(app.stage, Stage::Details));
+        let _ = app.update(Message::Category("Design".into()));
+        assert_eq!(app.topic, None);
+        assert_eq!(
+            app.topics_by_category[app.category.unwrap()],
+            [ALL_TOPICS, "Prototyping"]
+        );
+        assert_eq!(app.results, [3]);
+        let _ = app.update(Message::Category("Engineering".into()));
+        assert_eq!(app.topics_by_category[app.category.unwrap()], [ALL_TOPICS]);
+        assert_eq!(app.results, [5]);
+    }
+
+    #[test]
+    fn appearance_changes_preserve_search_and_the_reviewed_file() {
+        let mut app = catalog_app();
+        let _ = app.update(Message::Query("widget".into()));
+        let _ = app.update(Message::Category("Development".into()));
+        let _ = app.update(Message::Topic("Web".into()));
+        let _ = app.update(Message::Select(1));
+        let project = tempfile::tempdir().unwrap();
+        let plan = Arc::new(
+            install::preview(
+                &app.catalog,
+                &app.catalog.entries[app.results[app.selected]],
+                project.path(),
+                app.target,
+            )
+            .unwrap(),
+        );
+        app.stage = Stage::Review {
+            plan: plan.clone(),
+            file: 2,
+            content_page: 1,
+        };
+        let filters = (app.category, app.topic, app.selected, app.generation);
+
+        assert_eq!(app.appearance, Appearance::System);
+        assert_eq!(
+            app.update(Message::InitialTheme(theme::Mode::Dark)).units(),
+            1
+        );
+        assert!(app.is_dark());
+        let _ = app.update(Message::CycleAppearance);
+        assert_eq!(app.appearance, Appearance::Light);
+        assert!(!app.is_dark());
+        let _ = app.update(Message::CycleAppearance);
+        let _ = app.update(Message::SystemTheme(theme::Mode::Light));
+        assert_eq!(app.appearance, Appearance::Dark);
+        assert!(app.is_dark());
+        let _ = app.update(Message::CycleAppearance);
+        assert_eq!(app.appearance, Appearance::System);
+        assert!(!app.is_dark());
+        let _ = app.update(Message::SystemTheme(theme::Mode::Dark));
+        assert!(app.is_dark());
+        assert_eq!(app.query, "widget");
+        assert_eq!(
+            (app.category, app.topic, app.selected, app.generation),
+            filters
+        );
+        assert!(matches!(&app.stage,
+            Stage::Review {plan: reviewed, file: 2, content_page: 1}
+                if Arc::ptr_eq(reviewed, &plan)
+        ));
+    }
+
+    #[test]
+    fn manual_appearance_reaches_the_open_menu_in_an_opposite_system_theme()
+    -> Result<(), iced_test::Error> {
+        use iced_test::{Simulator, selector::id};
+
+        let mut app = catalog_app();
+        let _ = app.update(Message::Appearance(Appearance::Dark));
+        let temp = tempfile::tempdir().unwrap();
+        let reference = temp.path().join("open-menu");
+        let mut expected = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.view());
+        expected.click(id("Category"))?;
+        assert!(
+            expected
+                .snapshot(&style::theme(true))?
+                .matches_hash(&reference)?
+        );
+        let mut actual = Simulator::with_size(settings(), MIN_WINDOW_SIZE, app.themed_view());
+        assert!(
+            !actual
+                .snapshot(&iced::Theme::Light)?
+                .matches_hash(&reference)?
+        );
+        actual.click(id("Category"))?;
+        assert!(
+            actual
+                .snapshot(&iced::Theme::Light)?
+                .matches_hash(&reference)?
+        );
+        Ok(())
     }
 
     #[test]
     fn escape_dismisses_help_before_leaving_the_review() {
-        let mut catalog = Catalog::bundled().unwrap();
-        catalog.entries[0].variants.clear();
-        let mut app = App::new(Arc::new(catalog));
+        let mut app = catalog_app();
+        let _ = app.update(Message::Category("Development".into()));
+        let _ = app.update(Message::Topic("Web".into()));
+        let reviewed_filters = (app.category, app.topic);
         let project = tempfile::tempdir().unwrap();
         let plan = Arc::new(
             install::preview(
@@ -769,6 +1051,9 @@ mod tests {
         }
         let _ = app.update(Message::Query("stale input".into()));
         assert!(app.query.is_empty());
+        let _ = app.update(Message::Category("Design".into()));
+        let _ = app.update(Message::Topic("Tools".into()));
+        assert_eq!((app.category, app.topic), reviewed_filters);
         assert!(matches!(app.stage, Stage::Review { .. }));
         let _ = app.update(Message::Escape(event::Status::Ignored));
         assert!(matches!(app.stage, Stage::Details));

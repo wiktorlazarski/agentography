@@ -19,7 +19,7 @@ impl App {
             },
         );
         column![
-            container(mono("COMPONENT TYPES").size(11).color(NAV_MUTED))
+            container(text("Component types").font(MEDIUM).size(12).style(muted))
                 .padding(Padding::from([0, 16]).top(23).bottom(13)),
             scroll_pane(buttons.padding([0, 8])).height(Fill)
         ]
@@ -28,13 +28,21 @@ impl App {
 
     fn type_button<'a>(&self, kind: Option<Kind>, label: &'a str, count: usize) -> View<'a> {
         let selected = self.kind == kind;
-        let tint = if selected { WHITE } else { NAV_MUTED };
+        let tint = if selected { foreground } else { secondary };
+        let tone = if selected {
+            Tone::Selected
+        } else {
+            Tone::Quiet
+        };
         let icon = kind.map_or(Icon::Catalog, Icon::Kind);
         button(
             row![
                 icon.draw(16, tint),
-                text(label).font(MEDIUM).size(13).width(Fill),
-                mono(count.to_string()).size(11).color(tint)
+                text(label)
+                    .font(if selected { SEMIBOLD } else { SANS })
+                    .size(13)
+                    .width(Fill),
+                mono(count.to_string()).size(11).style(muted)
             ]
             .spacing(6)
             .align_y(Center),
@@ -45,7 +53,7 @@ impl App {
             || self.kind_names[0].clone(),
             |kind| kind.to_string(),
         )))
-        .style(move |_, status| style::navigation(selected, status))
+        .style(move |theme, status| tone.button(theme, status))
         .into()
     }
 
@@ -75,25 +83,31 @@ impl App {
             .style(style::search);
         let search = stack![
             input,
-            container(Icon::Search.draw(17, MUTED)).padding([9, 11])
+            container(Icon::Search.draw(17, secondary)).padding([9, 11])
         ];
-        let filters = column![
-            row![
-                text("Source").size(12).font(MEDIUM).color(MUTED).width(62),
-                facet(&self.source_names, self.source, Message::Source)
-            ]
-            .align_y(Center),
-            row![
-                text("Category")
-                    .size(12)
-                    .font(MEDIUM)
-                    .color(MUTED)
-                    .width(62),
-                facet(&self.category_names, self.category, Message::Category)
-            ]
-            .align_y(Center)
-        ]
+        let mut filters = column![labeled_facet(
+            "Category",
+            &self.category_names,
+            self.category,
+            Message::Category,
+        )]
         .spacing(6);
+        if let Some(i) = self.category
+            && self.topics_by_category[i].len() > 1
+        {
+            filters = filters.push(labeled_facet(
+                "Topic",
+                &self.topics_by_category[i],
+                self.topic,
+                Message::Topic,
+            ));
+        }
+        let filters = filters.push(labeled_facet(
+            "Source",
+            &self.source_names,
+            self.source,
+            Message::Source,
+        ));
         let count = self.results.len();
         let mut summary = row![
             mono(format!(
@@ -101,7 +115,7 @@ impl App {
                 if count == 1 { "result" } else { "results" }
             ))
             .size(12)
-            .color(MUTED),
+            .style(muted),
             Space::new().width(Fill)
         ]
         .align_y(Center);
@@ -111,13 +125,13 @@ impl App {
             || self.category.is_some()
         {
             summary = summary
-                .push(control("Clear filters", Tone::Link, Some(Message::Clear)).padding([2, 4]));
+                .push(control("Clear filters", Tone::Quiet, Some(Message::Clear)).padding([2, 4]));
         }
 
         let start = self.selected / PAGE_SIZE * PAGE_SIZE;
-        let mut cards = Column::new().spacing(7);
+        let mut cards = Column::new().spacing(3);
         for (i, &index) in self.results.iter().enumerate().skip(start).take(PAGE_SIZE) {
-            cards = cards.push(self.result_card(&self.catalog.entries[index], i, compact));
+            cards = cards.push(self.result_row(&self.catalog.entries[index], i, compact));
         }
         if count == 0 {
             cards = cards.push(
@@ -126,13 +140,12 @@ impl App {
                         heading("No matching components", 16),
                         text("Try a different search or clear the filters.")
                             .size(13)
-                            .color(MUTED)
+                            .style(muted)
                     ]
                     .spacing(5),
                 )
                 .width(Fill)
-                .padding(16)
-                .style(|_| surface(WHITE, INK, LINE, 6.0)),
+                .padding(16),
             );
         }
         let mut body = column![
@@ -149,28 +162,22 @@ impl App {
                 container(pager(start, count, PAGE_SIZE, Message::Select))
                     .width(Fill)
                     .padding([6, 8])
-                    .style(|_| panel(WHITE, INK)),
+                    .style(style::canvas),
             );
         }
         body.into()
     }
 
-    fn result_card<'a>(&self, entry: &'a Entry, i: usize, compact: bool) -> View<'a> {
-        let selected = i == self.selected;
-        let tone = if selected { Tone::Selected } else { Tone::List };
-        let tint = if selected { RED } else { MUTED };
-        let tile = container(Icon::Kind(entry.kind).draw(17, tint))
-            .center(28)
-            .style(move |_| surface(if selected { WHITE } else { RAIL }, tint, LINE, 5.0));
+    fn result_row<'a>(&self, entry: &'a Entry, i: usize, compact: bool) -> View<'a> {
         let source = self
             .catalog
             .source(&entry.source)
             .map_or(entry.source.as_str(), |s| s.name.as_str());
         let content = column![
             row![
-                tile,
-                heading(prose(&entry.name), 15).color(INK).width(Fill),
-                mono(entry.kind.to_string()).size(11).color(tint)
+                Icon::Kind(entry.kind).draw(16, secondary),
+                heading(prose(&entry.name), 15).width(Fill),
+                text(entry.kind.to_string()).size(11).style(muted)
             ]
             .align_y(Center)
             .spacing(8),
@@ -181,32 +188,29 @@ impl App {
                 ))
                 .size(13)
                 .line_height(1.3)
-                .color(INK)
                 .width(Fill)
                 .wrapping(text::Wrapping::WordOrGlyph)
             )
             .max_height(34)
             .clip(true),
-            text(format!("{}  ·  {source}", prose(&entry.category)))
-                .size(11)
-                .color(MUTED)
+            text(format!(
+                "{}  ·  {source}",
+                prose(
+                    entry
+                        .discovery_topic()
+                        .unwrap_or_else(|| entry.discovery_category())
+                )
+            ))
+            .size(11)
+            .style(muted)
         ]
         .spacing(6);
-        let card = button(content)
-            .padding([10, 12])
-            .width(Fill)
-            .on_press(Message::Select(i))
-            .style(move |theme, status| tone.button(theme, status));
-        if selected {
-            stack![
-                card,
-                container(container(Space::new().width(3).height(27)).style(|_| panel(RED, RED)))
-                    .padding(Padding::ZERO.top(11))
-            ]
-            .into()
-        } else {
-            card.into()
-        }
+        selectable_row(
+            button(content)
+                .padding([10, 12])
+                .on_press(Message::Select(i)),
+            i == self.selected,
+        )
     }
 }
 
@@ -219,9 +223,25 @@ fn facet<'a>(
         .width(Fill)
         .text_size(12)
         .padding([5, 9])
-        .menu_height(310)
         .style(style::select)
+        .menu_style(style::menu)
         .into()
+}
+
+fn labeled_facet<'a>(
+    label: &'static str,
+    names: &'a [String],
+    selected: Option<usize>,
+    select: fn(String) -> Message,
+) -> View<'a> {
+    row![
+        text(label).size(12).font(MEDIUM).style(muted).width(62),
+        container(facet(names, selected, select))
+            .width(Fill)
+            .id(label),
+    ]
+    .align_y(Center)
+    .into()
 }
 
 fn excerpt(content: Cow<'_, str>, limit: usize) -> Cow<'_, str> {

@@ -888,6 +888,8 @@ mod tests {
             source: "source".into(),
             kind: Kind::Agent,
             category: "Testing".into(),
+            discovery_category: None,
+            discovery_topic: None,
             name: "reviewer".into(),
             description: "Review changes".into(),
             variants: vec![

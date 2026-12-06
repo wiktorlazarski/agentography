@@ -17,7 +17,7 @@ use iced::{
 };
 
 use super::{
-    App, FILE_PAGE_SIZE, Message, PAGE_SIZE, SourceLink, Stage,
+    App, Appearance, FILE_PAGE_SIZE, Message, PAGE_SIZE, SourceLink, Stage,
     document::{Discovery, prose},
     icons::Icon,
     style::{self, *},
@@ -56,10 +56,10 @@ fn icon_control<'a>(
     tone: Tone,
     message: Option<Message>,
 ) -> Button<'a, Message> {
-    let color = match (tone, message.is_some()) {
-        (Tone::Primary, true) => WHITE,
-        (Tone::Link, true) => RED,
-        _ => MUTED,
+    let color = if matches!(tone, Tone::Primary) && message.is_some() {
+        inverse
+    } else {
+        secondary
     };
     button(
         row![icon.draw(16, color), text(label).font(MEDIUM).size(13)]
@@ -71,10 +71,31 @@ fn icon_control<'a>(
     .style(move |t, s| tone.button(t, s))
 }
 
+fn selectable_row<'a>(button: Button<'a, Message>, selected: bool) -> View<'a> {
+    let tone = if selected {
+        Tone::Selected
+    } else {
+        Tone::Quiet
+    };
+    let button = button
+        .width(Fill)
+        .style(move |theme, status| tone.button(theme, status));
+    if selected {
+        stack![
+            button,
+            container(container(Space::new().width(3).height(Fill)).style(style::indicator))
+                .padding(Padding::ZERO.top(8).bottom(8))
+        ]
+        .into()
+    } else {
+        button.into()
+    }
+}
+
 fn divider<'a>() -> View<'a> {
     container(Space::new().height(1))
         .width(Fill)
-        .style(|_| panel(LINE, LINE))
+        .style(style::line)
         .into()
 }
 
@@ -92,13 +113,13 @@ fn scroll_pane<'a>(content: impl Into<View<'a>>) -> Scrollable<'a, Message> {
 
 fn source_link(label: impl Into<String>, destination: SourceLink) -> View<'static> {
     button(
-        row![Icon::Source.draw(14, RED), mono(label.into())]
+        row![Icon::Source.draw(14, foreground), mono(label.into())]
             .spacing(7)
             .align_y(Center),
     )
     .padding([3, 0])
     .on_press(Message::OpenSource(destination))
-    .style(|theme, status| Tone::Link.button(theme, status))
+    .style(|theme, status| Tone::Quiet.button(theme, status))
     .into()
 }
 
@@ -111,7 +132,7 @@ fn pager<'a>(start: usize, total: usize, size: usize, select: fn(usize) -> Messa
             Tone::Quiet,
             start.checked_sub(size).map(select)
         ),
-        container(text(format!("{}–{end}", start + 1)).size(12).color(MUTED)).center_x(Fill),
+        container(text(format!("{}–{end}", start + 1)).size(12).style(muted)).center_x(Fill),
         icon_control(
             "Next",
             Icon::Next,
@@ -125,22 +146,35 @@ fn pager<'a>(start: usize, total: usize, size: usize, select: fn(usize) -> Messa
 
 impl App {
     pub(super) fn view(&self) -> View<'_> {
-        let logo = svg(svg::Handle::from_memory(
-            &include_bytes!("../../assets/logo-under-cover.svg")[..],
-        ))
-        .width(39)
-        .height(39);
+        let logo_bytes: &[u8] = if self.is_dark() {
+            include_bytes!("../../assets/logo-under-cover-dark.svg")
+        } else {
+            include_bytes!("../../assets/logo-under-cover.svg")
+        };
+        let logo = svg(svg::Handle::from_memory(logo_bytes))
+            .width(39)
+            .height(39);
         let header = container(
             row![
                 logo,
                 heading("Engineering Agents", 19),
-                text("/").size(21).color(EDGE),
-                text("Marketplace").size(15).font(MEDIUM).color(MUTED),
+                text("/").size(18).style(muted),
+                text("Marketplace").size(15).font(MEDIUM).style(muted),
                 Space::new().width(Fill),
+                text("Appearance").size(12).style(muted),
+                pick_list(
+                    &Appearance::ALL[..],
+                    Some(self.appearance),
+                    Message::Appearance
+                )
+                .padding([6, 9])
+                .text_size(13)
+                .style(style::select)
+                .menu_style(style::menu),
                 icon_control(
                     "Shortcuts",
                     Icon::Shortcuts,
-                    Tone::Light,
+                    Tone::Quiet,
                     Some(Message::Shortcuts)
                 )
             ]
@@ -150,7 +184,7 @@ impl App {
         .width(Fill)
         .center_y(60)
         .padding([0, 20])
-        .style(|_| panel(WHITE, INK));
+        .style(style::canvas);
         column![header, divider()]
             .extend(self.show_shortcuts.then(shortcut_guide))
             .push(responsive(move |size| {
@@ -165,14 +199,14 @@ impl App {
                 };
                 let detail = match self.results.get(self.selected) {
                     Some(&i) => self.detail(&self.catalog.entries[i], i, narrow_detail),
-                    None => container(text("No component selected").size(16).color(MUTED))
+                    None => container(text("No component selected").size(16).style(muted))
                         .center(Fill)
                         .into(),
                 };
                 let detail = container(detail)
                     .width(Fill)
                     .height(Fill)
-                    .style(|_| panel(WHITE, INK));
+                    .style(style::canvas);
                 if review {
                     return detail.into();
                 }
@@ -182,7 +216,7 @@ impl App {
                         container(self.type_navigation())
                             .width(rail_width)
                             .height(Fill)
-                            .style(|_| panel(NAV, NAV_TEXT)),
+                            .style(style::rail),
                     );
                 }
                 panes
@@ -190,12 +224,12 @@ impl App {
                         container(self.catalog_results(compact))
                             .width(list_width)
                             .height(Fill)
-                            .style(|_| panel(RAIL, INK)),
+                            .style(style::canvas),
                     )
                     .push(
                         container(Space::new().width(1))
                             .height(Fill)
-                            .style(|_| panel(LINE, LINE)),
+                            .style(style::line),
                     )
                     .push(detail)
                     .height(Fill)
@@ -229,6 +263,7 @@ fn shortcut_guide() -> View<'static> {
         )),
         mono(format!("{cmd}+1   Codex      {cmd}+2   Claude Code")),
         mono(format!("{cmd}+O   Folder     {cmd}+Enter   Review changes")),
+        mono(format!("{cmd}+Shift+L   Cycle appearance")),
     ]
     .spacing(3)
     .width(Fill);
@@ -244,7 +279,7 @@ fn shortcut_guide() -> View<'static> {
         container(row![browse, review].spacing(16))
             .width(Fill)
             .padding([10, 24])
-            .style(|_| panel(RAIL, INK)),
+            .style(style::rail),
         divider()
     ]
     .into()
