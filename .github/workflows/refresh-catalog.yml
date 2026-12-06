@@ -34,8 +34,8 @@ jobs:
       - name: Verify the catalog and install pinned components
         run: ./scripts/verify-upstream.sh --cache-dir "$RUNNER_TEMP/marketplace-upstreams"
 
-      - name: Test the app against the refreshed index
-        run: cargo test --locked --no-default-features --lib
+      - name: Test the library and search against the refreshed catalog
+        run: cargo test --locked --no-default-features --lib --test full_catalog_search
 
       - name: Open a draft catalog update
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3

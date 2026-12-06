@@ -1,70 +1,53 @@
-# Publish the macOS app with Homebrew
+# Release the macOS Homebrew formula
 
-The macOS install available from this checkout is `./install.sh`. Cargo currently declares version `0.1.0`, and CI builds one macOS host binary and checks its ad hoc signature and icon. There is no release workflow or cask in this checkout. [Installer](../install.sh) · [Package manifest](../Cargo.toml) · [Desktop CI](../.github/workflows/ci.yml)
+The formula builds the desktop app on the user’s Mac from a versioned Rust source archive. For v0.1.0, the public catalog contains 184 reviewed agent, skill, and command variants for both Project and Global installation. Six catalog source records refer to eight upstream repositories. The archive includes their attribution and pinned file digests. The app fetches the component files on demand. [Catalog notices](../packaging/homebrew/CATALOG-NOTICES.txt)
 
-For the first public release, ship **one universal ZIP and one third-party cask**. Use the proposed public repository `wiktorlazarski/homebrew-tap` for both. Its GitHub Releases can serve the binary while the source repository keeps its current visibility. Check that the tap name is available and that the owner can publish it. A public install needs both the tap and asset to be readable while signed out. [Homebrew tap guide](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)
+## Reproduce the source archive
 
-## 1. Build and qualify both architectures
+Start in a clean checkout of the final, committed private release source with Python 3.11 or newer. The projector reads the full catalog and review manifest without changing either. It verifies the complete public index and manifest against two frozen SHA-256 digests, including the index’s revision pins and attribution. A mismatch calls for reviewing the changed inputs before approving a new release. [Catalog projector](../scripts/project_release_catalog.py)
 
-Tag a reviewed source commit `vX.Y.Z` matching Cargo's version. Build with the pinned Rust 1.94.1 toolchain, committed lockfile and default desktop feature. Run `cargo build --release --locked --target <triple>` for each of `aarch64-apple-darwin` and `x86_64-apple-darwin`. Record the source commit, Xcode/SDK version and deployment target with the release.
-
-The checkout declares no macOS minimum. Start qualification on macOS 15, which has native GitHub runners for both architectures (`macos-15` and `macos-15-intel`). Set `MACOSX_DEPLOYMENT_TARGET=15.0` for **both** builds, inspect each executable's `minos` with `xcrun vtool -show-build`, and launch the final app on both native runners at that OS major version. Record the OS patch versions exercised. If a dependency needs a newer OS, raise the target and repeat qualification before setting the cask minimum. Homebrew currently classifies Intel macOS as Tier 3. Offer the same ZIP directly to Intel users once the native app passes. [Runner architectures](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) · [Rust macOS targets](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html) · [Homebrew support tiers](https://docs.brew.sh/Support-Tiers)
-
-Combine the executables with `lipo -create` and check the output with `lipo -verify_arch arm64 x86_64 "$binary"`. Pass its absolute path as `EAM_INSTALL_BINARY` and an empty staging directory as `EAM_INSTALL_APPLICATIONS_DIR` to `./install.sh`. This produces `agentography.app` with bundle ID `io.github.wiktorlazarski.engineering-agents-marketplace`, executable `Contents/MacOS/agentography` and icon `Contents/Resources/AppIcon.icns`. Before signing, set `LSMinimumSystemVersion` to the release target and include the app's MIT license, catalog notices, bundled font licenses and required dependency notices in Resources. [Apple universal binaries](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary) · [Catalog notices](../catalog/UPSTREAM-LICENSES.md) · [Font licenses](../src/ui/fonts/)
-
-## 2. Sign, notarize and freeze the ZIP
-
-The staging installer uses `codesign --sign - --timestamp=none` for local builds. For public distribution, the release owner needs an Apple Developer Program team, a **Developer ID Application** signing identity with its private key, and credentials accepted by Apple's notary service. The Account Holder can issue the certificate. Keep signing and notarization credentials in a release-only keychain or protected environment. Ordinary PR builds need only read access. [Developer ID certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates) · [Apple notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
-
-With `app` set to the absolute path of the finished bundle, `identity` to the signing identity, `profile` to the notary keychain profile, and `version` to the Cargo version, run these steps in an empty release directory.
+Run the tests and package into a new directory outside the checkout. For v0.1.0 the packager writes 37 named build inputs plus the two reviewed catalog files, with fixed order, permissions, and timestamps. [Source packager](../scripts/package_release_source.py)
 
 ```bash
-codesign --force --options runtime --timestamp --sign "$identity" "$app"
-codesign --verify --deep --strict --verbose=2 "$app"
-ditto -c -k --keepParent "$app" submission.zip
-xcrun notarytool submit submission.zip --keychain-profile "$profile" --wait
+python3 -B -m unittest discover -s scripts
+release_dir=$(mktemp -d)
+python3 -B scripts/package_release_source.py --output-dir "$release_dir"
+archive="$release_dir/agentography-0.1.0-source.tar.gz"
+tar -tzf "$archive"
+shasum -a 256 "$archive"
 ```
 
-Require an **Accepted** result and save the submission ID. On failure, inspect `xcrun notarytool log` for that submission and stop publication. Staple the ticket to the app, validate it, and create the final archive. [Apple's notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+The expected SHA-256 for `agentography-0.1.0-source.tar.gz` is `26ddc0194319e7851deeb4fefb1e17f8a8cb185c2ce947a5a1d95b9adc0502f2`. Inspect the 39 listed files and compare the checksum before testing or distributing the archive.
+
+## Test the packaged app
+
+Extract the archive into the same empty release workspace and check the extracted catalog against the source projector. Use a fresh Cargo target directory for this build. The archive’s fixed timestamps can make objects from an older catalog look current. Cargo can reuse its registry downloads.
 
 ```bash
-xcrun stapler staple "$app"
-xcrun stapler validate "$app"
-archive="agentography-${version}-macos-universal.zip"
-ditto -c -k --keepParent "$app" "$archive"
-shasum -a 256 "$archive" > SHA256SUMS
+tar -xzf "$archive" -C "$release_dir"
+source_tree="$release_dir/agentography-0.1.0"
+python3 -B scripts/project_release_catalog.py --stage "$source_tree" --check
+(
+    cd "$source_tree" || exit 1
+    export CARGO_TARGET_DIR="$release_dir/target"
+    cargo test --locked --all-targets &&
+        cargo test --locked --no-default-features --lib report_global_reviews -- --ignored --nocapture &&
+        cargo build --locked --release
+)
 ```
 
-Use those exact ZIP bytes for every test and upload. Re-signing, stapling or repacking can change the digest. Put the ZIP and `SHA256SUMS` in a draft release of the public tap tagged `vX.Y.Z`. Record the source tag and commit in its notes so the distribution tag can be traced to the source build. Enable GitHub release immutability before publishing. [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+## Publish and check the tap
 
-## 3. Test the cask before announcing it
+Tag the extracted public source in `wiktorlazarski/homebrew-tap` as `v0.1.0` and attach the verified source archive to that release. In `Formula/agentography.rb`, pin the release asset URL and its SHA-256. For a later release, use its own version, tag, and checksum. [Homebrew tap guide](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)
 
-Prepare `Casks/agentography.rb` in the tap. This example assumes a first release of `0.1.0` qualified on macOS 15. Substitute the actual version, final SHA-256 and verified minimum in the release PR. The `app` stanza installs the bundle without running a checkout installer or touching projects. [Cask Cookbook](https://docs.brew.sh/Cask-Cookbook)
+The formula fetches the locked Cargo dependencies and compiles offline, using Homebrew Rust on Apple Silicon and a temporary copy of the official Rust 1.94.1 toolchain on Intel. When updating the Intel toolchain to match the checkout, verify the archive’s SHA-256 against Rust’s signed distribution manifest before pinning it in the formula. [Pinned Rust version](../rust-toolchain.toml) · [Homebrew Rust bottles](https://formulae.brew.sh/formula/rust)
 
-```ruby
-cask "agentography" do
-  version "0.1.0"
-  sha256 "<64 hex digits from SHA256SUMS>"
+From a clean macOS Homebrew installation, check that the tagged source and release asset are readable without credentials. Install from the public tap and run its formula test.
 
-  url "https://github.com/wiktorlazarski/homebrew-tap/releases/download/v#{version}/agentography-#{version}-macos-universal.zip"
-  name "agentography"
-  desc "Desktop catalog for Codex and Claude Code project components"
-  homepage "https://github.com/wiktorlazarski/homebrew-tap"
-
-  depends_on macos: :sequoia
-
-  app "agentography.app"
-end
+```bash
+brew install wiktorlazarski/tap/agentography
+brew test wiktorlazarski/tap/agentography
+agentography
 ```
 
-1. On clean native Intel and Apple Silicon runners, tap the local candidate checkout with `brew tap wiktorlazarski/tap "$PWD"` from its root. Set `cask=wiktorlazarski/tap/agentography`, then run `brew trust --cask "$cask"` and `brew style --cask "$cask"`. Copy the final ZIP to the path printed by `brew --cache --cask "$cask"`, creating its parent directory first. This exercises the real cask and checksum while the release is a draft. [Homebrew manual](https://docs.brew.sh/Manpage) · [Tap trust](https://docs.brew.sh/Tap-Trust)
-2. Install with `brew install --cask --appdir="$RUNNER_TEMP/Applications" "$cask"`. Check the installed bundle ID, version, icon and both Mach-O slices. Run `codesign --verify --deep --strict`, `xcrun stapler validate` and `spctl --assess --type execute --verbose=4` against the installed bundle. Launch it normally, confirm the catalog opens, quit and run `brew uninstall --cask "$cask"`. Verify removal. A failed check holds the release. [Apple distribution testing](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
-3. After both machines pass, publish the immutable release. From a clean machine, download the ZIP without credentials and run `shasum -a 256 -c SHA256SUMS` against the checksum file from that release. Run `brew audit --cask --online "$cask"` on the tap PR and repeat the install smoke test with an empty download cache to exercise the real URL. Merge the reviewed cask. Verify the fully qualified install from a fresh Homebrew installation before adding it to the README.
-
-For the first release, a maintainer with write access to the public tap can publish the draft and open the cask PR. Keep source CI read-only. If publishing later moves to Actions, grant `contents: write` only to the release job in the distribution repository. Publishing from another repository needs a separately scoped identity, such as a GitHub App installed on the tap. [GitHub token scope](https://docs.github.com/en/actions/concepts/security/github_token)
-
-## 4. Install, upgrade and recover
-
-**After publication**, the user command will be `brew install --cask wiktorlazarski/tap/agentography`. If a checkout install already occupies the destination, quit it, verify its bundle ID and move that app aside before installing. Users with an unwritable system Applications folder can add `--appdir="$HOME/Applications"`. [Homebrew installation](https://docs.brew.sh/Installation)
-
-For each update, publish a new versioned ZIP and reviewed cask change, then test upgrading from the previous release. Users run `brew update` followed by `brew upgrade --cask wiktorlazarski/tap/agentography`. If a release is broken, revert the cask to the last verified version and digest. Affected users can then run `brew update` and `brew reinstall --cask wiktorlazarski/tap/agentography`. For a broken first release, disable the cask until a corrected version passes. Keep published asset bytes and version tags immutable.
+Confirm that the app opens and the catalog contains the reviewed entries. Record the macOS version and architecture actually tested. For the next release, run `brew update` and `brew upgrade wiktorlazarski/tap/agentography` from the preceding installed version, then repeat the formula test. [Homebrew command reference](https://docs.brew.sh/Manpage)

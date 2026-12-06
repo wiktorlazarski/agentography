@@ -782,18 +782,18 @@ mod tests {
         let index = SearchIndex::new(&catalog);
         for (name, kind, family, topic, upstream) in [
             (
-                "git-flow-status",
-                Kind::Setting,
-                "Agent tools & workflows",
-                "Terminal appearance",
-                "statusline",
+                "technical-writer",
+                Kind::Agent,
+                "Software development",
+                "Technical documentation",
+                "documentation",
             ),
             (
-                "run-tests-after-changes",
-                Kind::Hook,
+                "accessibility",
+                Kind::Skill,
                 "Testing & review",
-                "Test automation",
-                "post-tool",
+                "Accessibility",
+                "development",
             ),
         ] {
             let results = index.search_in_discovery(
