@@ -12,13 +12,18 @@ from refresh_catalog import Snapshot, build, config_assets, external_variants, p
 REVISION = 'a' * 40
 
 
-def archive(path, files):
+def archive(path, files, links=()):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(path, 'w:gz', pax_headers={'comment': REVISION}) as stream:
         for name, content in files.items():
             info = tarfile.TarInfo(f'test-repo/{name}')
             info.size = len(content)
             stream.addfile(info, io.BytesIO(content))
+        for name, kind, target in links:
+            info = tarfile.TarInfo(f'test-repo/{name}')
+            info.type = kind
+            info.linkname = target
+            stream.addfile(info)
     return path
 
 
@@ -72,6 +77,29 @@ class CatalogTests(unittest.TestCase):
             (component,) = project_entries({'id': 'test'}, source, Path(tmp))
             self.assertEqual(component['id'], 'test:agent/review')
             self.assertEqual([item['format'] for item in component['variants']], ['claude_code', 'codex'])
+
+    def test_project_skill_discloses_omitted_links_only_in_affected_bundle(self):
+        codex = '.agents/skills/notes'
+        claude = '.claude/skills/notes'
+        sibling = '.agents/skills/note'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = Snapshot(archive(root / 'source.tar.gz', {
+                codex + '/SKILL.md': b'Notes',
+                codex + '/guide.txt': b'Guide',
+                claude + '/SKILL.md': b'Notes',
+                sibling + '/SKILL.md': b'Note',
+            }, links=[
+                (codex + '/alias.txt', tarfile.SYMTYPE, 'guide.txt'),
+                (codex + '/copy.txt', tarfile.LNKTYPE, f'test-repo/{codex}/guide.txt'),
+            ]), bool)
+            bundles = {item['path']: item for entry in project_entries({'id': 'test'}, source, root)
+                       for item in entry['variants']}
+            affected = bundles[codex + '/SKILL.md']
+            self.assertEqual([item['path'] for item in affected['files']], [codex + '/SKILL.md', codex + '/guide.txt'])
+            self.assertIn('linked files', affected['notice'])
+            self.assertNotIn('notice', bundles[claude + '/SKILL.md'])
+            self.assertNotIn('notice', bundles[sibling + '/SKILL.md'])
 
     def test_selected_project_entries_preserve_bundles_and_exclude_siblings(self):
         primary = 'plugins/sample/skills/review/SKILL.md'
