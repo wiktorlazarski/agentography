@@ -40,6 +40,8 @@ python3 -B scripts/project_release_catalog.py --stage "$source_tree" --check
 
 Tag the extracted public source in `wiktorlazarski/homebrew-tap` as `v0.1.0` and attach the verified source archive to that release. In `Formula/agentography.rb`, pin the release asset URL and its SHA-256. For a later release, use its own version, tag, and checksum. [Homebrew tap guide](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)
 
+The formula fetches the locked Cargo dependencies and compiles offline, using Homebrew Rust on Apple Silicon and a temporary copy of the official Rust 1.94.1 toolchain on Intel. When updating the Intel toolchain to match the checkout, verify the archive’s SHA-256 against Rust’s signed distribution manifest before pinning it in the formula. [Pinned Rust version](../rust-toolchain.toml) · [Homebrew Rust bottles](https://formulae.brew.sh/formula/rust)
+
 From a clean macOS Homebrew installation, check that the tagged source and release asset are readable without credentials. Install from the public tap and run its formula test.
 
 ```bash
