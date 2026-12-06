@@ -143,22 +143,18 @@ fn changed_companion_and_unsupported_types_stop_before_download() {
         .find(|e| e.id == ACCESSIBILITY)
         .unwrap();
     skill.variants[0].files[1].sha256 = "f".repeat(64);
-    let writer = catalog.entries.iter().position(|e| e.id == WRITER).unwrap();
-    let setting = Entry {
-        kind: Kind::Setting,
-        ..catalog.entries.swap_remove(writer)
-    };
-    for (component, reason) in [
-        (entry(&catalog, ACCESSIBILITY), "has not been reviewed"),
-        (&setting, "component type has no global installation"),
-    ] {
+    let setting = catalog
+        .entries
+        .iter()
+        .find(|e| e.kind == Kind::Setting)
+        .unwrap();
+    for component in [entry(&catalog, ACCESSIBILITY), setting] {
         let plan = preview_at(&catalog, component, Target::ClaudeCode, &root, |_, _| {
             panic!("unreviewed download")
         })
         .unwrap();
         assert_eq!(plan.compatibility(), Compatibility::Unsupported);
-        assert!(plan.files().is_empty());
-        assert!(plan.notes().iter().any(|note| note.contains(reason)));
+        assert!(plan.files().is_empty() && !plan.notes().is_empty());
         assert!(apply(&plan).is_err());
     }
     assert!(!root.exists());

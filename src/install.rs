@@ -981,7 +981,45 @@ mod tests {
         assert_eq!(apply(&planner.plan).unwrap(), 1);
     }
 
-    fn sample_agent() -> (Catalog, Entry) {
+    #[test]
+    fn known_unsupported_packages_can_be_previewed_offline() {
+        let catalog = Catalog::bundled().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let package = |kind| {
+            catalog
+                .entries
+                .iter()
+                .find(|entry| entry.kind == kind)
+                .unwrap()
+        };
+        for (kind, target, reason) in [
+            (Kind::Sandbox, Target::Codex, "sandbox launcher"),
+            (Kind::Sandbox, Target::ClaudeCode, "sandbox launcher"),
+            (Kind::Mod, Target::Codex, "TypeScript function hooks"),
+        ] {
+            let plan = preview_with(&catalog, package(kind), project.path(), target, |_, _| {
+                panic!("unexpected download for {kind} on {target}")
+            })
+            .unwrap();
+            assert_eq!(plan.compatibility(), Compatibility::Unsupported);
+            assert!(plan.notes().iter().any(|note| note.contains(reason)));
+            assert!(plan.files().is_empty());
+            assert!(!plan.is_installable());
+        }
+        let offline = preview_with(
+            &catalog,
+            package(Kind::Mod),
+            project.path(),
+            Target::ClaudeCode,
+            |_, _| Err(InstallError::message("offline")),
+        )
+        .unwrap_err();
+        assert_eq!(offline.to_string(), "offline");
+        assert_eq!(project.path().read_dir().unwrap().count(), 0);
+    }
+
+    #[test]
+    fn prefers_a_native_agent_and_converts_a_codex_only_agent_for_claude() {
         let catalog = Catalog {
             sources: vec![Source {
                 id: "source".into(),
@@ -1005,7 +1043,7 @@ mod tests {
             revision: None,
             upstream_path: None,
         };
-        let entry = Entry {
+        let mut entry = Entry {
             id: "source:reviewer".into(),
             source: "source".into(),
             kind: Kind::Agent,
@@ -1019,44 +1057,6 @@ mod tests {
                 variant(Format::ClaudeCode, ".claude/agents/reviewer.md"),
             ],
         };
-        (catalog, entry)
-    }
-
-    #[test]
-    fn known_unsupported_packages_can_be_previewed_offline() {
-        let (catalog, mut package) = sample_agent();
-        let project = tempfile::tempdir().unwrap();
-        for (kind, target, reason) in [
-            (Kind::Sandbox, Target::Codex, "sandbox launcher"),
-            (Kind::Sandbox, Target::ClaudeCode, "sandbox launcher"),
-            (Kind::Mod, Target::Codex, "TypeScript function hooks"),
-        ] {
-            package.kind = kind;
-            let plan = preview_with(&catalog, &package, project.path(), target, |_, _| {
-                panic!("unexpected download for {kind} on {target}")
-            })
-            .unwrap();
-            assert_eq!(plan.compatibility(), Compatibility::Unsupported);
-            assert!(plan.notes().iter().any(|note| note.contains(reason)));
-            assert!(plan.files().is_empty());
-            assert!(!plan.is_installable());
-        }
-        package.kind = Kind::Mod;
-        let offline = preview_with(
-            &catalog,
-            &package,
-            project.path(),
-            Target::ClaudeCode,
-            |_, _| Err(InstallError::message("offline")),
-        )
-        .unwrap_err();
-        assert_eq!(offline.to_string(), "offline");
-        assert_eq!(project.path().read_dir().unwrap().count(), 0);
-    }
-
-    #[test]
-    fn prefers_a_native_agent_and_converts_a_codex_only_agent_for_claude() {
-        let (catalog, mut entry) = sample_agent();
         let claude =
             b"---\nname: reviewer\ndescription: Review changes\n---\nNative Claude directions.\n";
         let codex = br#"name = 'reviewer'

@@ -199,7 +199,7 @@ if [[ "$platform" = Darwin ]]; then
         fi
     done
     register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-    if [[ -x "$register" && ${EAM_INSTALL_SKIP_REGISTRATION:-0} != 1 ]]; then
+    if [[ -x "$register" ]]; then
         "$register" -f "$destination" || printf 'Open the installed app once to register it with Launch Services.\n' >&2
     fi
 fi

@@ -17,10 +17,8 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
 
 - [📸 Inside the catalog and install review](#inside-the-catalog-and-install-review)
 - [💻 Install the desktop app](#install-the-desktop-app)
-  - [🍺 Homebrew on macOS](#homebrew-on-macos)
-  - [🛠️ Build from a checkout](#build-from-a-checkout)
-    - [⌨️ macOS and Linux](#macos-and-linux)
-    - [🪟 Windows](#windows)
+  - [⌨️ macOS and Linux](#macos-and-linux)
+  - [🪟 Windows](#windows)
 - [🔎 Find a component by task](#find-a-component-by-task)
 - [🧩 Install your first component](#install-your-first-component)
   - [📦 What gets installed](#what-gets-installed)
@@ -60,24 +58,7 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
 
 ## 💻 Install the desktop app
 
-<a name="homebrew-on-macos"></a>
-
-### 🍺 Homebrew on macOS
-
-Homebrew builds the app from the tagged Rust source. Install it and launch it from Terminal.
-
-```bash
-brew install wiktorlazarski/tap/agentography
-agentography
-```
-
-The public v0.1.0 catalog includes 184 reviewed agent, skill, and command variants for both **Project** and **Global** installation. Run `brew test wiktorlazarski/tap/agentography` to check the installation or `brew upgrade wiktorlazarski/tap/agentography` to upgrade. [Homebrew formula](https://github.com/wiktorlazarski/homebrew-tap/blob/main/Formula/agentography.rb) · [Tagged source](https://github.com/wiktorlazarski/homebrew-tap/tree/v0.1.0)
-
-<a name="build-from-a-checkout"></a>
-
-### 🛠️ Build from a checkout
-
-A checkout of this private repository includes the full catalog on macOS, Linux, and Windows. You need Git, Rust installed via rustup, and the tools for your OS listed below. The checkout selects the pinned Rust version. [Install Rust](https://rustup.rs/)
+The installer builds from source. You need Git, Rust installed via rustup, and the tools for your OS listed below. The checkout selects the pinned Rust version. [Install Rust](https://rustup.rs/)
 
 | Platform | What you need |
 | --- | --- |
@@ -93,7 +74,7 @@ sudo apt-get install build-essential libfontconfig1-dev libwayland-dev libx11-de
 
 <a name="macos-and-linux"></a>
 
-#### ⌨️ macOS and Linux
+### ⌨️ macOS and Linux
 
 ```bash
 git clone https://github.com/wiktorlazarski/agentography.git && cd agentography && ./install.sh
@@ -103,7 +84,7 @@ From an existing checkout, run `./install.sh`. On macOS, open **agentography** i
 
 <a name="windows"></a>
 
-#### 🪟 Windows
+### 🪟 Windows
 
 In PowerShell, clone the repository and run the installer.
 
@@ -140,7 +121,7 @@ Browse offline by **Category** and **Topic**, or type a name into **Search compo
 | Plan browser tests for a web app | `playwright-test-planner` (agent) | Testing & review → Test automation |
 | Run tests after an edit | `run-tests-after-changes` (hook) | Testing & review → Test automation |
 
-The hook example uses the full checkout catalog. Use **Source** to filter by publisher or **Clear filters** to start over. [Category and topic guide](docs/catalog-categories.md)
+Use **Source** to filter by publisher or **Clear filters** to start over. [Category and topic guide](docs/catalog-categories.md)
 
 In a narrow window, click a result or press **Enter** to read it. **Back to catalog** returns to your search. Open **Appearance** to switch between system, light, and dark themes. The app bundles Inter for interface text and JetBrains Mono for code and file paths. Zoom with **Ctrl** and **+**, **=**, or **−** (80–150%). **Ctrl + 0** restores 100%. On macOS, **Command** works too.
 
@@ -181,7 +162,7 @@ Here `~` is your home directory. If you set `CODEX_HOME`, Codex agents go in its
 
 ## 🔄 Catalog sources and updates
 
-The full checkout’s index includes two collections and six individually selected components. To show a document or prepare an installable preview, the app downloads files from the pinned revision and checks their SHA-256 hashes. [Source registry](catalog/sources.json) · [Bundled index](catalog/index.json)
+The bundled index includes two collections and six individually selected components. To show a document or prepare an installable preview, the app downloads files from the pinned revision and checks their SHA-256 hashes. [Source registry](catalog/sources.json) · [Bundled index](catalog/index.json)
 
 | Repository | What it contributes |
 | --- | --- |
@@ -221,7 +202,7 @@ cargo test --locked --all-targets
 python3 -B -m unittest discover -s scripts
 ```
 
-For workflow edits, run `actionlint` from the repository root. CI builds and tests the desktop app on macOS, Linux, and Windows. For release packaging and formula checks, see the [Homebrew release guide](docs/homebrew-publishing.md).
+For workflow edits, run `actionlint` from the repository root. CI builds and tests the desktop app on macOS, Linux, and Windows.
 
 To add a catalog source, register its ID, name, GitHub repository, branch, and adapter. The `project` adapter discovers standard project folders. To select a single component and its companion files, set `path` to an agent definition or a skill’s `SKILL.md`. Follow an existing entry for category, setup notes, and licenses. [Source registry](catalog/sources.json)
 
