@@ -1,0 +1,96 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+
+from refresh_catalog import Snapshot, config_assets, external_variants, project_entries, template_assets
+
+
+REVISION = 'a' * 40
+
+
+def archive(path, files):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(path, 'w:gz', pax_headers={'comment': REVISION}) as stream:
+        for name, content in files.items():
+            info = tarfile.TarInfo(f'test-repo/{name}')
+            info.size = len(content)
+            stream.addfile(info, io.BytesIO(content))
+    return path
+
+
+class CatalogTests(unittest.TestCase):
+    def test_external_skill_honors_include_and_inherits_license(self):
+        pointer = 'cli-tool/components/skills/testing/example/source.json'
+        manifest = {'repo': 'test/skills', 'commit': REVISION, 'path': 'skills/example',
+                    'include': ['SKILL.md', 'references'], 'requires': ['testing/other']}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = Snapshot(archive(root / 'catalog.tar.gz', {pointer: json.dumps(manifest).encode()}), bool)
+            archive(root / 'test/skills' / f'{REVISION}.tar.gz', {
+                'LICENSE': b'License notice',
+                'skills/example/SKILL.md': b'Skill',
+                'skills/example/docs/unused.md': b'Excluded',
+                'skills/example/references/guide.md': b'Included',
+            })
+            (bundle,) = external_variants(source, pointer, 'skill', root)
+            self.assertEqual(bundle['upstream_path'], pointer)
+            self.assertIn('testing/other', bundle['notice'])
+            self.assertEqual([item['path'] for item in bundle['files']], [
+                'LICENSE', 'skills/example/SKILL.md', 'skills/example/references/guide.md',
+            ])
+            self.assertEqual(bundle['files'][0]['relative_path'], 'LICENSE')
+            self.assertEqual(bundle['files'][0]['sha256'], hashlib.sha256(b'License notice').hexdigest())
+
+    def test_hook_assets_include_explicit_and_conventional_references(self):
+        primary = 'hooks/case/hook.json'
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Snapshot(archive(Path(tmp) / 'source.tar.gz', {
+                primary: b'{}',
+                'hooks/case/run.sh': b'Runner',
+                'hooks/case/prepare.py': b'Prepare',
+                'hooks/case/unrelated.sh': b'Unused',
+            }), bool)
+            assets, notice = config_assets(source, primary, {
+                'supportingFiles': [{'source': 'run.sh', 'destination': '~/.claude/hooks/run.sh', 'executable': True}],
+                'hooks': {'SessionStart': [{'hooks': [{'command': 'python3 .claude/hooks/prepare.py'}]}]},
+            })
+            self.assertEqual({item['path']: item['executable'] for item in assets}, {
+                primary: False, 'hooks/case/run.sh': True, 'hooks/case/prepare.py': False,
+            })
+            self.assertIn('home directory', notice)
+
+    def test_project_adapter_pairs_native_agent_formats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Snapshot(archive(Path(tmp) / 'source.tar.gz', {
+                '.claude/agents/review.md': b'---\nname: review\ndescription: Review changes\n---\nInstructions',
+                '.codex/agents/review.toml': b'name = "review"\ndescription = "Review changes"\n',
+            }), bool)
+            (component,) = project_entries({'id': 'test'}, source, Path(tmp))
+            self.assertEqual(component['id'], 'test:agent/review')
+            self.assertEqual([item['format'] for item in component['variants']], ['claude_code', 'codex'])
+
+    def test_framework_layer_keeps_defaults_and_overrides_matching_destinations(self):
+        language = 'cli-tool/templates/javascript-typescript'
+        framework = language + '/examples/react-app'
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Snapshot(archive(Path(tmp) / 'source.tar.gz', {
+                language + '/CLAUDE.md': b'Language guidance',
+                language + '/.claude/settings.json': b'{}',
+                framework + '/CLAUDE.md': b'Framework guidance',
+                framework + '/agents/react.md': b'Agent',
+                language + '/examples/other/CLAUDE.md': b'Unrelated',
+            }), bool)
+            self.assertEqual({asset['path']: asset.get('relative_path')
+                              for asset in template_assets(source, framework)}, {
+                framework + '/CLAUDE.md': None,
+                language + '/.claude/settings.json': '.claude/settings.json',
+                framework + '/agents/react.md': '.claude/agents/react.md',
+            })
+
+
+if __name__ == '__main__':
+    unittest.main()
