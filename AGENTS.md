@@ -9,26 +9,39 @@ USE CODEX NATIVE SUBAGENTS FOR INDEPENDENT PARALLEL SUBTASKS WHEN THAT IMPROVES 
 
 ## Product and install flow
 
-Users search or filter the bundled catalog, read the selected component’s pinned source document, choose a project and target, and review changes before installing. Follow `DESIGN.md`. The app header uses the globe-and-book mark from `assets/new-logo.svg` in light mode and `assets/new-logo-dark.svg` in dark mode. Platform launchers use exports of the same mark. Hide decorative emoji in discovery prose while preserving code, link destinations, and the exact bytes shown for installation.
+Follow the native catalog section of `DESIGN.md`. Use the Under Cover mark with its tilted green hat and field coat in the header and README. The light and dark masters are `assets/logo-under-cover.svg` and `assets/logo-under-cover-dark.svg`. Derive window and launcher icons from the light mark on a neutral tile. Keep controls, selections, focus indicators, and status messages monochrome.
+
+Users search or filter the bundled catalog and read a component’s pinned source document. Hide decorative emoji only when rendering discovery prose. Preserve code, link destinations, upstream bytes, and exact file previews. When the project chooser has no recent folders, give **Add project…** initial focus and primary styling. Stage the folder and target until **Use project** confirms them. **Cancel** or Escape discards the choice.
 
 Prefer an available native artifact, then a portable artifact, then a conversion. Keep support files and license notices with their component. Report omitted behavior, activation steps, and manual edits in the preview. Keep unsupported entries discoverable. Explain known target incompatibilities before requesting component files, so the review works offline for sandbox launchers and for Claude Code mods targeting Codex.
 
-Preview reads the project and builds a `Plan` with destination paths, current and proposed bytes, executable flags, and compatibility notes. Apply uses that plan after an explicit install action. Keep project identity checks, symlink rejection, stale-file checks, per-project locking, staged writes, and rollback on write errors in the installer. Treat upstream content as data throughout browsing, preview, and installation. Invalidate the desktop preview when its selection changes and ignore results from superseded requests. Dismissing shortcut help returns to the same reviewed file and page.
+Preview reads the project and builds a `Plan` with destination paths, current and proposed bytes, executable flags, and compatibility notes. On Unix, mark a file executable if the source requests it or any existing execute bit will be preserved. Elsewhere, show the source flag. Apply uses the reviewed plan after an explicit install action. Pass the original source flag to the writer so the display flag cannot broaden permissions. Keep project identity checks, symlink rejection, stale-file checks, per-project locking, staged writes, and rollback on write errors in the installer. Treat upstream content as data throughout browsing, preview, and installation.
+
+Invalidate a pending preview when the component, project, or target changes, when users return to the catalog or change filters, and when they focus, press, or edit search. Ignore late successes and errors even if the same result is still selected. Let the native search input handle caret placement and drag selection. Dismissing shortcut help returns to the same reviewed file and page.
 
 ## Code ownership
 
 - `src/catalog.rs` loads the bundled index, prepares metadata for repeated searches, and verifies pinned downloads. Document lookup fetches one source file independently of project previews.
 - `src/formats.rs` and `src/formats/` handle parsing, native installs, conversions, and config merges. Build file changes and compatibility notes through `Planner`.
 - `src/install.rs` selects an artifact and owns preview and apply. Add tests here for changes to file safety, reviewed bytes, or repeat installs.
-- `src/ui/mod.rs` owns Iced state and tasks. `src/ui/view.rs` and `src/ui/style.rs` own layout and styling. Keep discovery-only text rendering in `src/ui/document.rs`.
+- `src/ui/mod.rs` owns Iced state and tasks. `src/ui/view.rs` and `src/ui/view/` build the screens, and `src/ui/style.rs` owns styling. Keep discovery-only text rendering in `src/ui/document.rs`.
 - `install.sh` and `install.ps1` build and register the desktop app from a checkout. Component installation stays in the Rust preview and apply flow.
-- `catalog/sources.json` registers repositories. Use the `project` adapter for standard agent, skill, and Claude command paths. Extend `scripts/refresh_catalog.py` for other layouts and cover the adapter in `scripts/test_refresh_catalog.py`.
+- `catalog/sources.json` registers repositories. Use the `project` adapter for standard agent, skill, and Claude command paths. When an auto-discovered skill omits archive links, attach the notice to the affected variant. Extend `scripts/refresh_catalog.py` for other layouts and cover the adapter in `scripts/test_refresh_catalog.py`.
+
+## Handoffs for coordinated changes
+
+- The Agents Orchestrator and Senior Project Manager select relevant roles from `.codex/agents/`, assign each a bounded change, and verify the combined result.
+- `principal-software-engineer` and `ui-ux-designer` hand design decisions to the Desktop App Engineer and `rust-engineer`. The Rust Refactoring Specialist returns findings to those implementers.
+- `code-reviewer` sends findings to the owner and reviews the fixes. For weekly catalog changes, the Git Workflow Master and DevOps Automator verify that the refresh parses upstream sources and opens the expected draft.
+- After review, `documentation-expert` updates user-facing guidance, then `prompt-engineer` updates these instructions to match the verified behavior.
 
 ## Checks
 
+Use a `codex/*` work branch and target `main` for pull requests. Include the behavior change and checks run in the pull request. Run `actionlint` from the repository root for workflow changes.
+
 The checkout pins Rust 1.94.1. Use `cargo run --locked` to launch the app. Run `cargo fmt --all -- --check`, `cargo test --locked --all-targets`, and `cargo clippy --locked --all-targets -- -D warnings` for Rust changes. Run `python3 -B -m unittest discover -s scripts` for catalog generator changes. The live install tests exercise pinned upstream downloads and write to temporary projects. Run them with `cargo test --locked --no-default-features --test upstream_install -- --ignored`.
 
-After changing a source or adapter, use Python 3.11 or newer to regenerate `catalog/index.json` with `python3 scripts/refresh_catalog.py --latest` and verify it with `python3 scripts/refresh_catalog.py --check`. Run `./scripts/verify-upstream.sh` to check the generator, reproduce the pinned index, and run the live installs together. The weekly workflow refreshes the source revisions, runs this script and the Rust library tests, then opens a draft update when the index changes. Desktop CI is configured to build and test on macOS, Linux, and Windows.
+After changing a source or adapter, use Python 3.11 or newer to regenerate `catalog/index.json` with `python3 scripts/refresh_catalog.py --latest` and verify it with `python3 scripts/refresh_catalog.py --check`. Run `./scripts/verify-upstream.sh` to check the generator, reproduce the pinned index, and run the live installs together. Keep the weekly refresh restricted to the full default-branch ref. It runs that script and the Rust library tests, then opens or updates a draft pull request containing only the index, with signed commits. Desktop CI builds and tests on macOS, Linux, and Windows.
 
 ## Output format
 
