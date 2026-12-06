@@ -1,8 +1,6 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-under-cover-dark.svg">
-    <img src="assets/logo-under-cover.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo">
-  </picture>
+  <a href="assets/logo-under-cover.svg#gh-light-mode-only"><img src="assets/logo-under-cover.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo"></a>
+  <a href="assets/logo-under-cover-dark.svg#gh-dark-mode-only"><img src="assets/logo-under-cover-dark.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo"></a>
 </p>
 
 <h1 align="center">Engineering Agents Marketplace</h1>
