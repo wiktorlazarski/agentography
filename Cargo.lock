@@ -25,6 +25,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "agent-part-picker"
+version = "0.1.0"
+dependencies = [
+ "cap-std",
+ "cap-tempfile",
+ "flate2",
+ "iced",
+ "iced_test",
+ "open",
+ "percent-encoding",
+ "rfd",
+ "same-file",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "toml_edit 0.23.10+spec-1.0.0",
+ "unicode-properties",
+ "unicode-segmentation",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -812,34 +840,6 @@ name = "endi"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
-
-[[package]]
-name = "engineering-agents-marketplace"
-version = "0.1.0"
-dependencies = [
- "cap-std",
- "cap-tempfile",
- "flate2",
- "iced",
- "iced_test",
- "open",
- "percent-encoding",
- "rfd",
- "same-file",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha2",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "toml_edit 0.23.10+spec-1.0.0",
- "unicode-properties",
- "unicode-segmentation",
- "ureq",
- "url",
-]
 
 [[package]]
 name = "enumflags2"

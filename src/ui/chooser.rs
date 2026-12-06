@@ -180,6 +180,7 @@ impl App {
                 }
                 let target = chooser.target;
                 self.chooser = None;
+                self.show_component = true;
                 recent_projects::remember(&mut self.recent_projects, &path);
                 if let Some(directory) = &self.preferences_dir
                     && let Err(error) = recent_projects::save(directory, &path)

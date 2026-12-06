@@ -2,16 +2,8 @@ use super::*;
 use iced::widget::column;
 
 impl App {
-    pub(super) fn detail<'a>(&'a self, entry: &'a Entry, index: usize, narrow: bool) -> View<'a> {
-        if let Stage::Review {
-            plan,
-            file,
-            content_page,
-        } = &self.stage
-        {
-            return self.review(entry, plan, *file, *content_page, narrow);
-        }
-
+    pub(super) fn detail<'a>(&'a self, entry: &'a Entry, index: usize, width: f32) -> View<'a> {
+        let narrow = width < 580.0;
         let inset = if narrow { 20 } else { 28 };
         let mut body = Column::new().spacing(20).width(Fill);
         if let Some(notice) = &self.notice {
@@ -116,7 +108,7 @@ impl App {
         column![
             scroll_pane(body.padding(inset)).height(Fill).id("detail"),
             divider(),
-            container(self.install_controls())
+            container(self.install_controls(width))
                 .width(Fill)
                 .padding([13, inset])
         ]
@@ -220,7 +212,7 @@ impl App {
         }
     }
 
-    fn install_controls(&self) -> View<'_> {
+    fn install_controls(&self, width: f32) -> View<'_> {
         let busy = matches!(self.stage, Stage::Installing { .. });
         let target = pick_list(&Target::ALL[..], Some(self.target), Message::Target)
             .padding([7, 9])
@@ -245,7 +237,12 @@ impl App {
             body = body.push(
                 row![
                     Icon::Folder.draw(16, secondary),
-                    mono(path.display().to_string()).style(muted).width(Fill),
+                    container(
+                        scroll_pane(mono(path.display().to_string()).style(muted))
+                            .height(iced::Shrink)
+                    )
+                    .max_height(42)
+                    .width(Fill),
                     control(
                         "Change folder",
                         Tone::Quiet,
@@ -264,43 +261,56 @@ impl App {
         .spacing(8)
         .align_y(Center);
         if matches!(self.stage, Stage::Previewing) {
+            if width < 455.0 {
+                body = body.push(actions);
+                actions = row![Space::new().width(Fill)].spacing(8).align_y(Center);
+            }
             actions = actions.push(control("Back", Tone::Quiet, Some(Message::Back)));
         }
         body.push(actions.push(icon_control(label, icon, Tone::Primary, action)))
             .into()
     }
 
-    fn review<'a>(
+    pub(super) fn review<'a>(
         &'a self,
         entry: &'a Entry,
         plan: &'a Plan,
         index: usize,
         page: usize,
-        narrow: bool,
+        size: iced::Size,
     ) -> View<'a> {
+        let narrow = size.width < 1000.0;
+        let single = size.width < SINGLE_PANE_WIDTH;
         let inset = if narrow { 20 } else { 28 };
-        let header = row![
-            column![
-                row![
-                    Icon::Kind(entry.kind).draw(15, secondary),
-                    Text::new(prose(&entry.name)).size(13).font(MEDIUM)
-                ]
-                .spacing(7)
-                .align_y(Center),
-                heading("Review changes", 30),
+        let title = column![
+            row![
+                Icon::Kind(entry.kind).draw(15, secondary),
+                Text::new(prose(&entry.name)).size(13).font(MEDIUM)
             ]
-            .spacing(5)
-            .width(Fill),
-            column![
-                text(plan.target().to_string()).font(SEMIBOLD).size(14),
-                mono(plan.project().display().to_string()).style(muted)
-            ]
-            .align_x(iced::Alignment::End)
-            .spacing(4)
-            .width(Fill)
+            .spacing(7)
+            .align_y(Center),
+            heading("Review changes", if single { 24 } else { 30 }),
         ]
-        .align_y(Center)
-        .spacing(16);
+        .spacing(5)
+        .width(Fill);
+        let target = text(plan.target().to_string()).font(SEMIBOLD).size(14);
+        let project = mono(plan.project().display().to_string()).style(muted);
+        let header: View<'_> = if single {
+            column![title, row![target, project.width(Fill)].spacing(8)]
+                .spacing(6)
+                .into()
+        } else {
+            row![
+                title,
+                column![target, project]
+                    .align_x(iced::Alignment::End)
+                    .spacing(4)
+                    .width(Fill)
+            ]
+            .align_y(Center)
+            .spacing(16)
+            .into()
+        };
         let files = plan.files();
         let counts = [Action::Add, Action::Modify, Action::Unchanged]
             .into_iter()
@@ -318,11 +328,41 @@ impl App {
             })
             .collect::<Vec<_>>()
             .join(" · ");
-        let mut nav = column![heading(format!("Project files ({})", files.len()), 17)]
-            .width(Fill)
-            .spacing(8);
+        let files_heading = heading(format!("Project files ({})", files.len()), 17);
+        let counts = text(counts).size(12).style(muted);
+        let mut nav = if single {
+            column![
+                row![files_heading.width(Fill), counts]
+                    .align_y(Center)
+                    .spacing(8)
+            ]
+        } else {
+            column![files_heading].extend((!files.is_empty()).then(|| counts.into()))
+        }
+        .spacing(8)
+        .width(Fill);
         if files.is_empty() {
             nav = nav.push(text("No files in this plan.").size(13).style(muted));
+        } else if single {
+            let options: Vec<_> = files
+                .iter()
+                .enumerate()
+                .map(|(index, file)| FileChoice {
+                    index,
+                    path: file.path(),
+                    action: file.action(),
+                })
+                .collect();
+            let selected = options.get(index).copied();
+            nav = nav.push(
+                pick_list(options, selected, |file| Message::SelectFile(file.index))
+                    .font(MONO)
+                    .text_size(12)
+                    .width(Fill)
+                    .padding([7, 9])
+                    .style(style::select)
+                    .menu_style(style::menu),
+            );
         } else {
             let start = index / FILE_PAGE_SIZE * FILE_PAGE_SIZE;
             let mut paths = Column::new().spacing(3);
@@ -347,7 +387,6 @@ impl App {
                 ));
             }
             nav = nav
-                .push(text(counts).size(12).style(muted))
                 .push(divider())
                 .push(scroll_pane(paths).id("paths").height(Fill));
             if files.len() > FILE_PAGE_SIZE {
@@ -405,23 +444,42 @@ impl App {
                 preview = preview.push(current).push(proposed);
             }
         }
-        let workspace = row![
-            container(nav)
-                .width(if narrow { 245 } else { 280 })
-                .height(Fill)
-                .padding([18, 14])
-                .style(style::rail),
-            container(Space::new().width(1))
-                .height(Fill)
-                .style(style::line),
-            scroll_pane(preview.padding([20, inset]))
-                .id("detail")
-                .height(Fill)
-                .width(Fill),
-        ];
+        let mut body = Column::new();
+        if single {
+            body = body.push(
+                scroll_pane(column![header, nav, preview].spacing(16).padding(inset))
+                    .id("detail")
+                    .height(Fill),
+            );
+        } else {
+            body = body
+                .push(container(header).width(Fill).padding([16, inset]))
+                .push(divider())
+                .push(
+                    row![
+                        container(nav)
+                            .width(if narrow { 245 } else { 280 })
+                            .height(Fill)
+                            .padding([18, 14])
+                            .style(style::rail),
+                        container(Space::new().width(1))
+                            .height(Fill)
+                            .style(style::line),
+                        scroll_pane(preview.padding([20, inset]))
+                            .id("detail")
+                            .height(Fill)
+                            .width(Fill),
+                    ]
+                    .height(Fill),
+                );
+        }
         let footer = row![
             icon_control(
-                "Back to catalog",
+                if single {
+                    "Back to component"
+                } else {
+                    "Back to catalog"
+                },
                 Icon::Previous,
                 Tone::Outlined,
                 Some(Message::Back)
@@ -435,14 +493,29 @@ impl App {
             )
         ]
         .align_y(Center);
-        column![
-            container(header).width(Fill).padding([16, inset]),
-            divider(),
-            workspace.height(Fill),
-            divider(),
-            container(footer).width(Fill).padding([12, inset]),
-        ]
-        .into()
+        body.push(divider())
+            .push(container(footer).width(Fill).padding([12, inset]))
+            .into()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct FileChoice<'a> {
+    index: usize,
+    path: &'a Path,
+    action: Action,
+}
+
+impl std::fmt::Display for FileChoice<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = self.path.file_name().unwrap_or_default().to_string_lossy();
+        write!(
+            f,
+            "{}. {} · {}",
+            self.index + 1,
+            self.action,
+            browse::excerpt(name, 19)
+        )
     }
 }
 

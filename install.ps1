@@ -6,9 +6,11 @@ if ($env:OS -ne 'Windows_NT') {
     throw 'Use this installer on Windows. macOS and Linux use install.sh.'
 }
 
-$name = 'Engineering Agents Marketplace'
+$name = 'Agent Part Picker'
+# Keep the existing install marker and lock for upgrades from the previous name.
 $id = 'io.github.wiktorlazarski.engineering-agents-marketplace'
-$executable = 'engineering-agents-marketplace.exe'
+$binaryName = 'agent-part-picker'
+$executable = "$binaryName.exe"
 $applications = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs'
 $startMenu = [Environment]::GetFolderPath('Programs')
 if ($env:EAM_INSTALL_ROOT) {
@@ -22,24 +24,29 @@ $shortcut = Join-Path $startMenu "$name.lnk"
 $target = Join-Path $destination $executable
 $shell = New-Object -ComObject WScript.Shell
 
+function Test-AppDirectory($path) {
+    $existing = Get-Item -LiteralPath $path -Force
+    $marker = Join-Path $path '.app-id'
+    return ($existing.PSIsContainer -and
+        -not ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+        (Test-Path -LiteralPath $marker -PathType Leaf) -and
+        -not ((Get-Item -LiteralPath $marker -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+        ([string](Get-Content -LiteralPath $marker -Raw)).Trim() -eq $id)
+}
+
+function Test-AppShortcut($path, $expectedTarget) {
+    $existing = Get-Item -LiteralPath $path -Force
+    return (-not $existing.PSIsContainer -and
+        -not ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+        $shell.CreateShortcut($path).TargetPath -eq $expectedTarget)
+}
+
 function Assert-Destination {
-    if (Test-Path -LiteralPath $destination) {
-        $existing = Get-Item -LiteralPath $destination -Force
-        $marker = Join-Path $destination '.app-id'
-        if (-not $existing.PSIsContainer -or
-            ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-            -not (Test-Path -LiteralPath $marker -PathType Leaf) -or
-            (Get-Content -LiteralPath $marker -Raw).Trim() -ne $id) {
-            throw "Found an unrelated application at $destination"
-        }
+    if ((Test-Path -LiteralPath $destination) -and -not (Test-AppDirectory $destination)) {
+        throw "Found an unrelated application at $destination"
     }
-    if (Test-Path -LiteralPath $shortcut) {
-        $existing = Get-Item -LiteralPath $shortcut -Force
-        if ($existing.PSIsContainer -or
-            ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-            $shell.CreateShortcut($shortcut).TargetPath -ne $target) {
-            throw "Found an unrelated application shortcut at $shortcut"
-        }
+    if ((Test-Path -LiteralPath $shortcut) -and -not (Test-AppShortcut $shortcut $target)) {
+        throw "Found an unrelated application shortcut at $shortcut"
     }
 }
 
@@ -61,7 +68,7 @@ try {
         $build = Join-Path ([IO.Path]::GetTempPath()) "eam-build-$([Guid]::NewGuid())"
         [void][IO.Directory]::CreateDirectory($build)
         Write-Host "Building $name"
-        & cargo install --path . --bin engineering-agents-marketplace --locked --no-track --quiet --root $build
+        & cargo install --path . --bin $binaryName --locked --no-track --quiet --root $build
         if ($LASTEXITCODE -ne 0) { throw 'The desktop build failed.' }
         $binary = Join-Path $build "bin\$executable"
     }
@@ -81,7 +88,7 @@ try {
     $previous = Join-Path $stage 'previous'
     [void][IO.Directory]::CreateDirectory($incoming)
     Copy-Item -LiteralPath $binary -Destination (Join-Path $incoming $executable)
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\app-icon.ico') -Destination (Join-Path $incoming 'Marketplace.ico')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\app-icon.ico') -Destination (Join-Path $incoming 'AppIcon.ico')
     Set-Content -LiteralPath (Join-Path $incoming '.app-id') -Value $id -Encoding Ascii
 
     if (-not (Test-Path -LiteralPath $shortcut)) {
@@ -89,7 +96,7 @@ try {
         $link = $shell.CreateShortcut($stagedShortcut)
         $link.TargetPath = $target
         $link.WorkingDirectory = $destination
-        $link.IconLocation = "$(Join-Path $destination 'Marketplace.ico'),0"
+        $link.IconLocation = "$(Join-Path $destination 'AppIcon.ico'),0"
         $link.Description = 'Browse and install project components'
         $link.Save()
     }
@@ -99,6 +106,34 @@ try {
     $published = $true
     if ($stagedShortcut) { [IO.File]::Move($stagedShortcut, $shortcut) }
     $committed = $true
+
+    $legacyName = 'Engineering Agents Marketplace'
+    $legacyDir = Join-Path $applications $legacyName
+    $legacyExe = 'engineering-agents-marketplace.exe'
+    $legacyShortcut = Join-Path $startMenu "$legacyName.lnk"
+    try {
+        $legacyExists = Test-Path -LiteralPath $legacyDir
+        $owned = $legacyExists -and (Test-AppDirectory $legacyDir)
+        $ownedShortcut = ($owned -or -not $legacyExists) -and (Test-Path -LiteralPath $legacyShortcut) -and
+            (Test-AppShortcut $legacyShortcut (Join-Path $legacyDir $legacyExe))
+        if ($owned) {
+            # Deleting the executable first leaves a running old installation in place.
+            [IO.File]::Delete((Join-Path $legacyDir $legacyExe))
+            [IO.File]::Delete((Join-Path $legacyDir 'Marketplace.ico'))
+            $extra = Get-ChildItem -LiteralPath $legacyDir -Force | Where-Object { $_.Name -ne '.app-id' }
+            if ($extra) {
+                Write-Warning "Extra files remain in the previous application folder at $legacyDir."
+            } else {
+                [IO.File]::Delete((Join-Path $legacyDir '.app-id'))
+                [IO.Directory]::Delete($legacyDir)
+            }
+        }
+        if ($ownedShortcut) {
+            [IO.File]::Delete($legacyShortcut)
+        }
+    } catch {
+        Write-Warning "Could not finish removing the previous installation. Close $legacyName and rerun install.ps1. $_"
+    }
     Write-Output "Installed $destination"
 } finally {
     $preserveStage = $false

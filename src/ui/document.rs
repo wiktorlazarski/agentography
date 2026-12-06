@@ -1,6 +1,6 @@
 use std::{borrow::Cow, collections::VecDeque, sync::Arc, thread};
 
-use engineering_agents_marketplace::catalog::{Catalog, Document};
+use agent_part_picker::catalog::{Catalog, Document};
 use iced::{
     Element, Fill, Task,
     futures::channel::oneshot,

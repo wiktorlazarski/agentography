@@ -1,4 +1,4 @@
-use engineering_agents_marketplace::catalog::Kind;
+use agent_part_picker::catalog::Kind;
 use iced::widget::column;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -57,7 +57,7 @@ impl App {
         .into()
     }
 
-    pub(super) fn catalog_results(&self, compact: bool) -> View<'_> {
+    pub(super) fn catalog_results(&self, compact: bool, short: bool) -> View<'_> {
         let mut title = row![heading(
             if compact {
                 "Catalog"
@@ -148,15 +148,18 @@ impl App {
                 .padding(16),
             );
         }
-        let mut body = column![
+        let filters = column![
             container(column![title, search, filters].spacing(if compact { 9 } else { 12 }))
                 .padding(Padding::from([14, 16]).top(if compact { 12 } else { 18 })),
             divider(),
-            container(summary).width(Fill).center_y(36).padding([0, 16]),
-            scroll_pane(cards.padding(Padding::from([0, 12]).bottom(10)))
-                .id("results")
-                .height(Fill)
+            container(summary).width(Fill).center_y(36).padding([0, 16])
         ];
+        let cards = cards.padding(Padding::from([0, 12]).bottom(10));
+        let mut body = if short {
+            column![scroll_pane(filters.push(cards)).id("results").height(Fill)]
+        } else {
+            filters.push(scroll_pane(cards).id("results").height(Fill))
+        };
         if count > PAGE_SIZE {
             body = body.push(divider()).push(
                 container(pager(start, count, PAGE_SIZE, Message::Select))
@@ -208,7 +211,7 @@ impl App {
         selectable_row(
             button(content)
                 .padding([10, 12])
-                .on_press(Message::Select(i)),
+                .on_press(Message::OpenComponent(i)),
             i == self.selected,
         )
     }
@@ -244,7 +247,7 @@ fn labeled_facet<'a>(
     .into()
 }
 
-fn excerpt(content: Cow<'_, str>, limit: usize) -> Cow<'_, str> {
+pub(super) fn excerpt(content: Cow<'_, str>, limit: usize) -> Cow<'_, str> {
     let Some((end, next)) = content.grapheme_indices(true).nth(limit) else {
         return content;
     };

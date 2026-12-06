@@ -59,6 +59,7 @@ pub(super) fn config_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .or_else(|| env::home_dir().map(|home| home.join(".config")))?;
+    // Keep saved appearance and recent projects available across the app rename.
     base.is_absolute()
         .then(|| base.join("engineering-agents-marketplace"))
 }

@@ -6,7 +6,7 @@ pub(super) use chooser::reveal_project;
 
 use std::{borrow::Cow, fmt::Write, path::Path};
 
-use engineering_agents_marketplace::{
+use agent_part_picker::{
     catalog::Entry,
     install::{Action, Change, Plan, Target},
 };
@@ -25,6 +25,8 @@ use super::{
     icons::Icon,
     style::{self, *},
 };
+
+const SINGLE_PANE_WIDTH: f32 = 760.0;
 
 type View<'a> = Element<'a, Message>;
 
@@ -84,11 +86,12 @@ fn selectable_row<'a>(button: Button<'a, Message>, selected: bool) -> View<'a> {
         .width(Fill)
         .style(move |theme, status| tone.button(theme, status));
     if selected {
-        stack![
+        container(stack![
             button,
             container(container(Space::new().width(3).height(Fill)).style(style::indicator))
                 .padding(Padding::ZERO.top(8).bottom(8))
-        ]
+        ])
+        .id("selected-row")
         .into()
     } else {
         button.into()
@@ -149,108 +152,154 @@ fn pager<'a>(start: usize, total: usize, size: usize, select: fn(usize) -> Messa
 
 impl App {
     pub(super) fn view(&self) -> View<'_> {
-        let logo_bytes: &[u8] = if self.is_dark() {
-            include_bytes!("../../assets/logo-under-cover-dark.svg")
-        } else {
-            include_bytes!("../../assets/logo-under-cover.svg")
-        };
-        let logo = svg(svg::Handle::from_memory(logo_bytes))
-            .width(39)
-            .height(39);
-        let header = container(
-            row![
-                logo,
-                heading("Engineering Agents", 19),
-                text("/").size(18).style(muted),
-                text("Marketplace").size(15).font(MEDIUM).style(muted),
-                Space::new().width(Fill),
-                text("Appearance").size(12).style(muted),
-                pick_list(
-                    &Appearance::ALL[..],
-                    Some(self.appearance),
-                    Message::Appearance
-                )
-                .padding([6, 9])
-                .text_size(13)
-                .style(style::select)
-                .menu_style(style::menu),
-                icon_control(
-                    "Shortcuts",
-                    Icon::Shortcuts,
-                    Tone::Quiet,
-                    Some(Message::Shortcuts)
-                )
-            ]
-            .spacing(11)
-            .align_y(Center),
-        )
-        .width(Fill)
-        .center_y(60)
-        .padding([0, 20])
-        .style(style::canvas);
-        let marketplace = column![header, divider()]
-            .extend(self.show_shortcuts.then(shortcut_guide))
-            .push(responsive(move |size| {
-                let review = matches!(self.stage, Stage::Review { .. });
-                let compact = size.width < 1000.0;
-                let list_width = if compact { 316.0 } else { 356.0 };
-                let rail_width = if compact { 0.0 } else { 182.0 };
-                let narrow_detail = if review {
-                    compact
-                } else {
-                    size.width - list_width - rail_width - 1.0 < 580.0
-                };
-                let detail = match self.results.get(self.selected) {
-                    Some(&i) => self.detail(&self.catalog.entries[i], i, narrow_detail),
-                    None => container(text("No component selected").size(16).style(muted))
-                        .center(Fill)
-                        .into(),
-                };
-                let detail = container(detail)
-                    .width(Fill)
-                    .height(Fill)
-                    .style(style::canvas);
-                if review {
-                    return detail.into();
-                }
-                let mut panes = row![];
-                if !compact {
-                    panes = panes.push(
-                        container(self.type_navigation())
-                            .width(rail_width)
-                            .height(Fill)
-                            .style(style::rail),
-                    );
-                }
-                panes
-                    .push(
-                        container(self.catalog_results(compact))
-                            .width(list_width)
-                            .height(Fill)
-                            .style(style::canvas),
-                    )
-                    .push(
-                        container(Space::new().width(1))
-                            .height(Fill)
-                            .style(style::line),
-                    )
-                    .push(detail)
-                    .height(Fill)
-                    .into()
-            }));
-        if let Some(chooser) = &self.chooser {
+        let marketplace = responsive(|size| self.marketplace(size));
+        let layers = if let Some(chooser) = &self.chooser {
             let component = self
                 .results
                 .get(self.selected)
                 .map(|&i| &self.catalog.entries[i]);
             stack![
                 chooser::backdrop(marketplace.into()),
-                chooser.view(component)
+                responsive(move |size| chooser.view(component, size))
             ]
-            .into()
         } else {
-            stack![marketplace].into()
+            stack![marketplace]
+        };
+        layers.push(super::zoom::shortcuts()).into()
+    }
+
+    fn marketplace(&self, size: iced::Size) -> View<'_> {
+        let single = size.width < SINGLE_PANE_WIDTH;
+        let compact = size.width < 1000.0;
+        let short = size.height < 500.0 || self.show_shortcuts;
+        let component = self.results.get(self.selected).copied();
+        let show_detail = self.show_component && component.is_some();
+        let review = matches!(self.stage, Stage::Review { .. });
+        let logo_bytes: &[u8] = if self.is_dark() {
+            include_bytes!("../../assets/logo-under-cover-dark.svg")
+        } else {
+            include_bytes!("../../assets/logo-under-cover.svg")
+        };
+        let mut header = row![
+            svg(svg::Handle::from_memory(logo_bytes))
+                .width(39)
+                .height(39)
+        ]
+        .spacing(if single { 6 } else { 11 })
+        .align_y(Center);
+        if single && show_detail && !review {
+            header = header.push(icon_control(
+                "Back to catalog",
+                Icon::Previous,
+                Tone::Quiet,
+                Some(Message::ShowCatalog),
+            ));
+        } else if single {
+            header = header.push(heading("Part Picker", 18));
+        } else {
+            header = header.push(heading("Agent Part Picker", 19));
         }
+        header = header.push(Space::new().width(Fill));
+        if !single {
+            header = header.push(text("Appearance").size(12).style(muted));
+        }
+        let header = container(
+            header
+                .push(
+                    pick_list(
+                        &Appearance::ALL[..],
+                        Some(self.appearance),
+                        Message::Appearance,
+                    )
+                    .padding([6, 9])
+                    .text_size(13)
+                    .style(style::select)
+                    .menu_style(style::menu),
+                )
+                .push(icon_control(
+                    "Shortcuts",
+                    Icon::Shortcuts,
+                    Tone::Quiet,
+                    Some(Message::Shortcuts),
+                )),
+        )
+        .width(Fill)
+        .center_y(if short { 44 } else { 60 })
+        .padding([0, if single { 10 } else { 20 }])
+        .style(style::canvas);
+
+        let mut page = column![header, divider()];
+        if self.show_shortcuts {
+            page = page
+                .push(
+                    container(scroll_pane(shortcut_guide(single)).height(iced::Shrink))
+                        .max_height(size.height * 0.4),
+                )
+                .push(divider());
+        }
+        if single && !review && !show_detail {
+            return page.push(self.catalog_results(compact, short)).into();
+        }
+        if let (
+            Stage::Review {
+                plan,
+                file,
+                content_page,
+            },
+            Some(i),
+        ) = (&self.stage, component)
+        {
+            return page
+                .push(self.review(&self.catalog.entries[i], plan, *file, *content_page, size))
+                .into();
+        }
+
+        let list_width = if compact { 316 } else { 356 };
+        let rail_width = if compact { 0 } else { 182 };
+        let detail_width = if single {
+            size.width
+        } else {
+            size.width - (list_width + rail_width + 1) as f32
+        };
+        let detail = match component {
+            Some(i) => self.detail(&self.catalog.entries[i], i, detail_width),
+            None => container(text("No component selected").size(16).style(muted))
+                .center(Fill)
+                .into(),
+        };
+        let detail = container(detail)
+            .width(Fill)
+            .height(Fill)
+            .style(style::canvas);
+        if single {
+            return page.push(detail).into();
+        }
+        let mut panes = row![];
+        if !compact {
+            panes = panes.push(
+                container(self.type_navigation())
+                    .width(rail_width)
+                    .height(Fill)
+                    .style(style::rail),
+            );
+        }
+        page.push(
+            panes
+                .push(
+                    container(self.catalog_results(compact, short))
+                        .width(list_width)
+                        .height(Fill)
+                        .style(style::canvas),
+                )
+                .push(
+                    container(Space::new().width(1))
+                        .height(Fill)
+                        .style(style::line),
+                )
+                .push(detail)
+                .height(Fill),
+        )
+        .into()
     }
 }
 
@@ -265,20 +314,29 @@ pub(super) fn part_count(change: &Change) -> usize {
         .max(1)
 }
 
-fn shortcut_guide() -> View<'static> {
+fn shortcut_guide(single: bool) -> View<'static> {
     let (cmd, alt) = if cfg!(target_os = "macos") {
         ("Cmd", "Option")
     } else {
         ("Ctrl", "Alt")
+    };
+    let zoom_modifier = if cfg!(target_os = "macos") {
+        "Ctrl or Cmd"
+    } else {
+        "Ctrl"
     };
     let browse = column![
         heading("Catalog and project", 15),
         mono(format!(
             "{cmd}+F   Search     {alt}+Up/Down   Select result"
         )),
+        mono("Enter   Open selected component"),
         mono(format!("{cmd}+1   Codex      {cmd}+2   Claude Code")),
         mono(format!("{cmd}+O   Folder     {cmd}+Enter   Review changes")),
         mono(format!("{cmd}+Shift+L   Cycle appearance")),
+        mono(format!(
+            "{zoom_modifier} with + or =, −, 0   Enlarge, reduce, reset text"
+        )),
     ]
     .spacing(3)
     .width(Fill);
@@ -290,14 +348,16 @@ fn shortcut_guide() -> View<'static> {
     ]
     .spacing(3)
     .width(Fill);
-    column![
-        container(row![browse, review].spacing(16))
-            .width(Fill)
-            .padding([10, 24])
-            .style(style::rail),
-        divider()
-    ]
-    .into()
+    let groups: View<'_> = if single {
+        column![browse, review].spacing(12).into()
+    } else {
+        row![browse, review].spacing(16).into()
+    };
+    container(groups)
+        .width(Fill)
+        .padding([10, 24])
+        .style(style::rail)
+        .into()
 }
 
 fn content_part(data: Option<&[u8]>, page: usize) -> Cow<'_, str> {
@@ -332,6 +392,66 @@ fn content_part(data: Option<&[u8]>, page: usize) -> Cow<'_, str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zoomed_minimum_window_opens_a_result_and_returns_to_the_filtered_catalog()
+    -> Result<(), iced_test::Error> {
+        use crate::ui::{MIN_WINDOW_SIZE, settings, tests::catalog_app};
+        use iced::Rectangle;
+        use iced_test::{Simulator, selector::id};
+
+        let mut app = catalog_app();
+        let size = MIN_WINDOW_SIZE / 1.5;
+        let bounds = Rectangle::with_size(size);
+        let _ = app.update(Message::Query("Design".into()));
+
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        ui.click("Designer")?;
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        assert!(
+            ui.find("Choose project folder")?
+                .bounds()
+                .is_within(&bounds)
+        );
+        ui.click("Back to catalog")?;
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        assert_eq!(app.query, "Design");
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        ui.find(id("search"))?;
+        ui.click("Designer")?;
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+
+        let project = tempfile::tempdir().unwrap();
+        let selected = &app.catalog.entries[app.results[app.selected]];
+        let plan =
+            agent_part_picker::install::preview(&app.catalog, selected, project.path(), app.target)
+                .unwrap();
+        app.stage = Stage::Review {
+            plan: std::sync::Arc::new(plan),
+            file: 0,
+            content_page: 0,
+        };
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        assert!(ui.find("Install changes")?.bounds().is_within(&bounds));
+        ui.click("Back to component")?;
+        for message in ui.into_messages() {
+            let _ = app.update(message);
+        }
+        let mut ui = Simulator::with_size(settings(), size, app.view());
+        ui.click("Choose project folder")?;
+        assert!(matches!(
+            ui.into_messages().next(),
+            Some(Message::ChooseFolder)
+        ));
+        Ok(())
+    }
 
     #[test]
     fn paged_preview_preserves_a_multibyte_character_crossing_the_boundary() {

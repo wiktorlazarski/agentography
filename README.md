@@ -1,9 +1,14 @@
 <p align="center">
-  <a href="assets/logo-under-cover.svg#gh-light-mode-only"><img src="assets/logo-under-cover.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo"></a>
-  <a href="assets/logo-under-cover-dark.svg#gh-dark-mode-only"><img src="assets/logo-under-cover-dark.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo"></a>
+  <a href="assets/logo-under-cover.svg#gh-light-mode-only"><img src="assets/logo-under-cover.svg" width="104" alt="Under Cover, the Agent Part Picker logo"></a>
+  <a href="assets/logo-under-cover-dark.svg#gh-dark-mode-only"><img src="assets/logo-under-cover-dark.svg" width="104" alt="Under Cover, the Agent Part Picker logo"></a>
 </p>
 
-<h1 align="center">Engineering Agents Marketplace</h1>
+<h1 align="center">Agent Part Picker</h1>
+
+<p align="center">
+  <a href="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+  <a href="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/refresh-catalog.yml?query=branch%3Amain"><img src="https://github.com/wiktorlazarski/agent-part-picker/actions/workflows/refresh-catalog.yml/badge.svg?branch=main" alt="Upstream catalog refresh status on main"></a>
+</p>
 
 Find agents, skills, hooks, and other components for Codex and Claude Code. The desktop app lets you read the upstream instructions, choose a project, and see exactly which files an install would add or change.
 
@@ -32,17 +37,23 @@ The installer builds the app from source. You need Git with access to this repos
 sudo apt-get install build-essential libfontconfig1-dev libwayland-dev libx11-dev libxkbcommon-dev pkg-config
 ```
 
-Open a terminal in the folder where you want to keep the source. The command for your platform clones the repository, enters the new `engineering-agents-marketplace` folder, and runs the installer.
+Open a terminal in the folder where you want to keep the source. The command for your platform clones the repository, enters the new `agent-part-picker` folder, and runs the installer.
+
+If you already cloned this repository as `engineering-agents-marketplace`, you can keep that folder. To update its GitHub remote, run this from the checkout:
+
+```sh
+git remote set-url origin https://github.com/wiktorlazarski/agent-part-picker.git
+```
 
 ### macOS and Linux
 
 ```bash
-git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git && cd engineering-agents-marketplace && ./install.sh
+git clone https://github.com/wiktorlazarski/agent-part-picker.git && cd agent-part-picker && ./install.sh
 ```
 
 Already cloned the repository? Run `./install.sh` from its root folder.
 
-On macOS, open **Engineering Agents Marketplace** in Finder under **Applications** or, if that folder is unwritable, under `~/Applications`. On Linux, search for the app by name in your desktop launcher.
+On macOS, open **Agent Part Picker** in Finder under **Applications** or, if that folder is unwritable, under `~/Applications`. On Linux, search for the app by name in your desktop launcher.
 
 The proposed macOS Homebrew distribution is documented in the [Homebrew publishing plan](docs/homebrew-publishing.md).
 
@@ -51,12 +62,12 @@ The proposed macOS Homebrew distribution is documented in the [Homebrew publishi
 Run in PowerShell.
 
 ```powershell
-git clone https://github.com/wiktorlazarski/engineering-agents-marketplace.git; if ($?) { Set-Location engineering-agents-marketplace -ErrorAction Stop; powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 }
+git clone https://github.com/wiktorlazarski/agent-part-picker.git; if ($?) { Set-Location agent-part-picker -ErrorAction Stop; powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 }
 ```
 
 Already cloned the repository? Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1` from its root folder.
 
-Open **Engineering Agents Marketplace** from the Start menu.
+Open **Agent Part Picker** from the Start menu.
 
 ## Find a component by task
 
@@ -71,6 +82,10 @@ You can browse without entering a search term. Choose a **Category**, then a **T
 Use **Source** to limit results to one publisher. **Clear filters** returns to the full catalog. [Category and topic guide](docs/catalog-categories.md)
 
 The **Appearance** control follows your system by default. Choose **Light** or **Dark** to keep that appearance when you reopen the app.
+
+Drag a window edge to resize the app. In a narrow window, click a result or press **Enter** to open the selected component. **Back to catalog** returns to the same search.
+
+Press **Ctrl + Plus** (or **Ctrl + =**) to enlarge text and controls, **Ctrl + Minus** to shrink them, and **Ctrl + 0** to reset. Zoom ranges from 80% to 150% and starts at 100% each time you open the app. On macOS, **Command** works too.
 
 ## Install your first component
 
@@ -90,9 +105,9 @@ An entry marked **Review required** has settings or activation steps that need y
 
 ## Catalog sources and updates
 
-The bundled catalog covers eight GitHub repositories. The first two supply collections. Each of the remaining six supplies one selected component from the path registered in the marketplace. [Source registry](catalog/sources.json)
+The bundled catalog covers eight GitHub repositories. The first two supply collections. Each of the remaining six supplies one selected component from the path registered in the catalog. [Source registry](catalog/sources.json)
 
-| Upstream repository | What you can find in the marketplace |
+| Upstream repository | What you can find in the catalog |
 | --- | --- |
 | [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents) | Specialist agents for roles such as frontend development, design, and incident response. |
 | [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates) | Agents, skills, commands, hooks, MCP servers, settings, mods, plugins, loops, sandbox launchers, and project templates. |
@@ -125,7 +140,7 @@ Search and filters work offline. To display a source document or build an instal
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
-  <img src="docs/screenshots/review.png" alt="Marketplace review showing a converted Codex agent and its proposed file">
+  <img src="docs/screenshots/review.png" alt="Agent Part Picker showing a converted Codex agent and its proposed file">
 </picture>
 
 ## Project structure

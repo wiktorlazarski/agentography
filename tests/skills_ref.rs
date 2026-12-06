@@ -1,6 +1,6 @@
 use std::process::Command;
 
-use engineering_agents_marketplace::{
+use agent_part_picker::{
     catalog::Catalog,
     install::{Target, apply, preview},
 };
