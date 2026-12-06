@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title description">
-  <title id="title">Under Cover</title>
-  <desc id="description">A figure in a field coat steps out from the angled shadow of a crimson hat brim.</desc>
-  <path fill="#b52838" d="M109 31 164 25 183 32 199 75 225 66 237 88 40 127 23 111 74 99 91 47Z"/>
-  <path fill="#000000" d="M64 141 104 131 144 165 174 116 202 108 Q198 142 184 167 L216 199 Q190 224 154 235 L144 190 117 229 Q59 224 32 187Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Relay Wheels</title>
+  <desc>Three compact hubs pivot in an ascending open triangle.</desc>
+  <rect x="8" y="8" width="240" height="240" rx="50" fill="#F5F5F7"/>
+  <path fill="#202C3D" fill-rule="evenodd" d="M118 68a35 35 0 1 1 70 0a35 35 0 1 1-70 0Z M139 68a14 14 0 1 1 28 0a14 14 0 1 1-28 0Z"/>
+  <path fill="#207A73" fill-rule="evenodd" d="M35 160a42 42 0 1 1 84 0a42 42 0 1 1-84 0Z M55 160a22 22 0 1 1 44 0a22 22 0 1 1-44 0Z"/>
+  <path fill="#202C3D" fill-rule="evenodd" d="M155 181a34 34 0 1 1 68 0a34 34 0 1 1-68 0Z M174 181a15 15 0 1 1 30 0a15 15 0 1 1-30 0Z"/>
 </svg>

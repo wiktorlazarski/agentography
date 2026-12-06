@@ -70,6 +70,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         size: Size::new(1180.0, 790.0),
         min_size: Some(MIN_WINDOW_SIZE),
         position: window::Position::Centered,
+        icon: Some(window::icon::from_rgba(
+            include_bytes!("../../assets/window-icon-64.rgba").to_vec(),
+            64,
+            64,
+        )?),
         // Show the window after the initial system appearance arrives to avoid a light flash.
         visible: false,
         exit_on_close_request: false,

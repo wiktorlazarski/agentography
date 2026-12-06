@@ -2,7 +2,7 @@
 name: "Minimalistic"
 slug: "minimalistic"
 schema: "freedesignmd/v2"
-description: "Apple-like minimal design system for landing pages and product UI: monochrome chrome, one crimson accent, medium-weight type, generous whitespace, and Liquid Glass reserved for navigation and controls."
+description: "Minimal design system for landing pages and product UI with monochrome chrome, a green brand accent, medium-weight type, generous whitespace, and Liquid Glass reserved for navigation and controls."
 source: "https://freedesignmd.com/system/minimalistic"
 repository: "https://github.com/tammo1007/ui-design-minimal"
 author: { name: "Tammo Elsner", url: "https://www.linkedin.com/in/tammo-elsner-682998186/" }
@@ -26,11 +26,11 @@ colors:
     primaryForeground: "#ffffff"
     secondary: "#f5f5f7"
     secondaryForeground: "#1d1d1f"
-    accent: "#fbecee"
-    accentForeground: "#b52838"
+    accent: "#e8f4f2"
+    accentForeground: "#207a73"
     border: "rgba(0,0,0,0.08)"
     input: "rgba(0,0,0,0.14)"
-    ring: "#b52838"
+    ring: "#207a73"
     destructive: "#e9152d"
     destructiveForeground: "#ffffff"
     success: "#008932"
@@ -48,11 +48,11 @@ colors:
     primaryForeground: "#000000"
     secondary: "#2c2c2e"
     secondaryForeground: "#f5f5f7"
-    accent: "#4b1924"
-    accentForeground: "#ffa1aa"
+    accent: "#15332f"
+    accentForeground: "#8bd8cf"
     border: "rgba(255,255,255,0.1)"
     input: "rgba(255,255,255,0.17)"
-    ring: "#ffa1aa"
+    ring: "#8bd8cf"
     destructive: "#ff6165"
     destructiveForeground: "#1a0204"
     success: "#4ad968"
@@ -60,8 +60,8 @@ colors:
     warning: "#ffa056"
     warningForeground: "#1f0e00"
 chart:
-  light: ["#b52838", "#ff8d28", "#00c3d0", "#cb30e0", "#34c759"]
-  dark: ["#ffa1aa", "#ff9230", "#00d2e0", "#db34f2", "#30d158"]
+  light: ["#207a73", "#ff8d28", "#00c3d0", "#cb30e0", "#34c759"]
+  dark: ["#8bd8cf", "#ff9230", "#00d2e0", "#db34f2", "#30d158"]
 type:
   display: { font: display, size: 72, size_mobile: 40, leading: 1.04, weight: 500, tracking: "-0.035em" }
   h1: { font: display, size: 52, size_mobile: 35, leading: 1.06, weight: 500, tracking: "-0.03em" }
@@ -88,7 +88,7 @@ motion:
   reveal: { distance_px: 28, stagger_ms: 80 }
 layout: { max_width: 1280, columns: 12, gutter: 24, section_y: 144, section_y_mobile: 88, measure: "60ch" }
 extras:
-  accent-fill: { light: "#b52838", dark: "#ad2737" }
+  accent-fill: { light: "#207a73", dark: "#207a73" }
   glass: { light: "rgba(255,255,255,0.72)", dark: "rgba(40,40,44,0.55)" }
   glass-thick: { light: "rgba(255,255,255,0.86)", dark: "rgba(30,30,33,0.86)" }
   glass-clear: { light: "rgba(255,255,255,0.16)", dark: "rgba(255,255,255,0.08)" }
@@ -97,7 +97,7 @@ extras:
 
 # Minimalistic, DESIGN.md
 
-> Apple-like minimal design system for landing pages and product UI: monochrome chrome, one crimson accent, medium-weight type, generous whitespace, and Liquid Glass reserved for navigation and controls.
+> Minimal design system for landing pages and product UI with monochrome chrome, a green brand accent, medium-weight type, generous whitespace, and Liquid Glass reserved for navigation and controls.
 
 **Full system on GitHub:** https://github.com/tammo1007/ui-design-minimal · by [Tammo Elsner](https://www.linkedin.com/in/tammo-elsner-682998186/)
 
@@ -105,7 +105,7 @@ This page is the token summary. Install the full system (48 React components, th
 
 ## Native marketplace catalog
 
-The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. The header mark is the only chromatic element in the interface. In both appearances its hat is crimson (`#b52838`). Its coat is black in light mode and white in dark mode. Both appearances use the silhouette from `assets/logo-under-cover.svg`.
+The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. The header displays Relay Wheels, three rings arranged in an open triangle. The largest ring uses the brand green (`#207A73`) in both appearances. The smaller rings are navy (`#202C3D`) on light backgrounds in `assets/new-icon.svg` and light neutral on dark backgrounds in `assets/new-icon-dark.svg`. Keep controls, selections, focus indicators and status messages monochrome.
 
 | Native role | Light | Dark |
 | --- | --- | --- |
@@ -142,13 +142,13 @@ Keep the heading, column labels and actions visible at 850 × 560 while project 
 
 ## 1. Overview & personality
 
-Minimalistic is quiet confidence in Apple's current language. The interface is black, white and grey (`#1d1d1f` ink on `#ffffff`, `#f5f5f7` for alternate sections) with exactly one accent, marketplace crimson, used for the one prominent action, selection, focus and the first chart series. Liquid Glass is a functional layer: the nav, toolbar groups, the floating sidebar, the tab bar, segmented controls, menus and sheets are frosted glass (white 72 %, 24px blur, 180 % saturation, a 1px specular rim) while every card, table and form stays solid. Headings are medium weight (500 on marketing pages, 600 in product UI), never bold, and section headers are two-tone statements: the first line in ink, the continuation in grey. Corners are concentric and controls are capsules.
+Minimalistic is quiet confidence in Apple's current language. The interface is black, white and grey (`#1d1d1f` ink on `#ffffff`, `#f5f5f7` for alternate sections) with a green brand accent. The web palette uses green for a prominent action, selection, focus and the first chart series. Liquid Glass is a functional layer: the nav, toolbar groups, the floating sidebar, the tab bar, segmented controls, menus and sheets are frosted glass (white 72 %, 24px blur, 180 % saturation, a 1px specular rim) while every card, table and form stays solid. Headings are medium weight (500 on marketing pages, 600 in product UI), never bold, and section headers are two-tone statements: the first line in ink, the continuation in grey. Corners are concentric and controls are capsules.
 
 **At a glance**
 
 - Aesthetic: Minimal · Industry: SaaS · Default mode: light
 - Type: Inter (display) · Inter (body) · JetBrains Mono (mono)
-- Brand color (`primary`): `#1d1d1f` light · `#f5f5f7` dark, on primary, text is `#ffffff` / `#000000`
+- Primary controls use `#1d1d1f` with white text in light mode and `#f5f5f7` with black text in dark mode.
 - Corners: 10px / 16px / 24px / 28px · Container 1280px · Base motion 320ms
 
 **Signature moves**
@@ -162,7 +162,7 @@ Minimalistic is quiet confidence in Apple's current language. The interface is b
 
 ## 2. Color
 
-Roles follow shadcn/ui naming, so `primary` is always the brand / main-action color and `foreground` is always body text. Every text pair below is WCAG AA (≥ 4.5:1) in both modes.
+Roles follow shadcn/ui naming, so `primary` is the main-action color and `foreground` is always body text. Every text pair below is WCAG AA (≥ 4.5:1) in both modes.
 
 ### Light mode (`:root`)
 
@@ -174,22 +174,22 @@ Roles follow shadcn/ui naming, so `primary` is always the brand / main-action co
 | `cardForeground` | `--card-foreground` | `#1d1d1f` | 16.83:1 on card | Text on card |
 | `muted` | `--muted` | `#f5f5f7` |  | Subtle fills: table headers, code, skeletons |
 | `mutedForeground` | `--muted-foreground` | `#6e6e73` | 4.66:1 on muted | Secondary text, captions, placeholders |
-| `primary` | `--primary` | `#1d1d1f` |  | Ink for general controls. Crimson marks the primary desktop action. |
+| `primary` | `--primary` | `#1d1d1f` |  | Fill for primary controls. |
 | `primaryForeground` | `--primary-foreground` | `#ffffff` | 16.83:1 on primary | Text and icons on primary |
 | `secondary` | `--secondary` | `#f5f5f7` |  | Secondary buttons and quiet fills |
 | `secondaryForeground` | `--secondary-foreground` | `#1d1d1f` | 15.46:1 on secondary | Text on secondary |
-| `accent` | `--accent` | `#fbecee` |  | Selection tint and active states. The filled crimson button (`accent-fill` #B52838) is the one prominent action inside apps. |
-| `accentForeground` | `--accent-foreground` | `#b52838` | 5.51:1 on accent | Text on accent |
+| `accent` | `--accent` | `#e8f4f2` |  | Web selection tint and active states. |
+| `accentForeground` | `--accent-foreground` | `#207a73` | 4.56:1 on accent | Text on accent |
 | `border` | `--border` | `rgba(0,0,0,0.08)` |  | Dividers and card outlines |
 | `input` | `--input` | `rgba(0,0,0,0.14)` |  | Input borders |
-| `ring` | `--ring` | `#b52838` |  | Focus outline and text links. |
+| `ring` | `--ring` | `#207a73` |  | Focus outline and text links. |
 | `destructive` | `--destructive` | `#e9152d` |  | Errors and destructive actions |
 | `destructiveForeground` | `--destructive-foreground` | `#ffffff` | 4.56:1 on destructive | Text on destructive |
 | `success` | `--success` | `#008932` |  | Positive status |
 | `successForeground` | `--success-foreground` | `#ffffff` | 4.54:1 on success | Text on success |
 | `warning` | `--warning` | `#c55300` |  | Caution status |
 | `warningForeground` | `--warning-foreground` | `#ffffff` | 4.55:1 on warning | Text on warning |
-| `chart-1…5` | `--chart-1…5` | `#b52838` `#ff8d28` `#00c3d0` `#cb30e0` `#34c759` | | Data series, in this order |
+| `chart-1…5` | `--chart-1…5` | `#207a73` `#ff8d28` `#00c3d0` `#cb30e0` `#34c759` | | Data series, in this order |
 
 ### Dark mode (`.dark`)
 
@@ -201,28 +201,28 @@ Roles follow shadcn/ui naming, so `primary` is always the brand / main-action co
 | `cardForeground` | `--card-foreground` | `#f5f5f7` | 15.63:1 on card | Text on card |
 | `muted` | `--muted` | `#121214` |  | Subtle fills: table headers, code, skeletons |
 | `mutedForeground` | `--muted-foreground` | `#a1a1a6` | 7.27:1 on muted | Secondary text, captions, placeholders |
-| `primary` | `--primary` | `#f5f5f7` |  | Ink for general controls. Crimson marks the primary desktop action. |
+| `primary` | `--primary` | `#f5f5f7` |  | Fill for primary controls. |
 | `primaryForeground` | `--primary-foreground` | `#000000` | 19.29:1 on primary | Text and icons on primary |
 | `secondary` | `--secondary` | `#2c2c2e` |  | Secondary buttons and quiet fills |
 | `secondaryForeground` | `--secondary-foreground` | `#f5f5f7` | 12.80:1 on secondary | Text on secondary |
-| `accent` | `--accent` | `#4b1924` |  | Selection tint and active states. The filled crimson button (`accent-fill` #B52838) is the one prominent action inside apps. |
-| `accentForeground` | `--accent-foreground` | `#ffa1aa` | 7.47:1 on accent | Text on accent |
+| `accent` | `--accent` | `#15332f` |  | Web selection tint and active states. |
+| `accentForeground` | `--accent-foreground` | `#8bd8cf` | 8.29:1 on accent | Text on accent |
 | `border` | `--border` | `rgba(255,255,255,0.1)` |  | Dividers and card outlines |
 | `input` | `--input` | `rgba(255,255,255,0.17)` |  | Input borders |
-| `ring` | `--ring` | `#ffa1aa` |  | Focus outline and text links. |
+| `ring` | `--ring` | `#8bd8cf` |  | Focus outline and text links. |
 | `destructive` | `--destructive` | `#ff6165` |  | Errors and destructive actions |
 | `destructiveForeground` | `--destructive-foreground` | `#1a0204` | 6.78:1 on destructive | Text on destructive |
 | `success` | `--success` | `#4ad968` |  | Positive status |
 | `successForeground` | `--success-foreground` | `#03160a` | 10.17:1 on success | Text on success |
 | `warning` | `--warning` | `#ffa056` |  | Caution status |
 | `warningForeground` | `--warning-foreground` | `#1f0e00` | 9.29:1 on warning | Text on warning |
-| `chart-1…5` | `--chart-1…5` | `#ffa1aa` `#ff9230` `#00d2e0` `#db34f2` `#30d158` | | Data series, in this order |
+| `chart-1…5` | `--chart-1…5` | `#8bd8cf` `#ff9230` `#00d2e0` `#db34f2` `#30d158` | | Data series, in this order |
 
 ### System extras
 
 | Variable | Light | Dark | Usage |
 |---|---|---|---|
-| `--accent-fill` | `#b52838` | `#ad2737` | The one prominent action in product UI (Save, Create, Done), checked checkboxes, highlighted menu items. White label. |
+| `--accent-fill` | `#207a73` | `#207a73` | Prominent web actions, checked checkboxes and highlighted menu items. Use a white label. |
 | `--glass` | `rgba(255,255,255,0.72)` | `rgba(40,40,44,0.55)` | Regular Liquid Glass for nav, toolbar groups, tab bar, segmented controls. Pair with blur(24px) saturate(180%). |
 | `--glass-thick` | `rgba(255,255,255,0.86)` | `rgba(30,30,33,0.86)` | Menus, sheets, the floating sidebar, toasts. |
 | `--glass-clear` | `rgba(255,255,255,0.16)` | `rgba(255,255,255,0.08)` | Only for controls over photos and video; add rgba(0,0,0,0.35) when the media is bright. |
@@ -676,7 +676,7 @@ Every component reads only variables from section 10, so light and dark mode wor
 **Do**
 
 - Use glass only for navigation and controls; keep cards, tables, pricing and forms solid
-- Keep chrome black, white and grey and let the crimson accent mark one prominent action per view
+- Keep chrome black, white and grey. On the web, use the green accent for one prominent action per view.
 - Write section headers as two-tone, left-aligned statements that end with periods
 - Use the product scale (14px body, 32px controls, 44px rows) inside dashboards and the marketing scale on websites
 - Put one horizontal card rail on every landing page
@@ -781,18 +781,18 @@ Drop-in, shadcn/ui-compatible. Works with Tailwind v4 as-is (the `@theme inline`
   --primary-foreground: #ffffff;
   --secondary: #f5f5f7;
   --secondary-foreground: #1d1d1f;
-  --accent: #fbecee;
-  --accent-foreground: #b52838;
+  --accent: #e8f4f2;
+  --accent-foreground: #207a73;
   --border: rgba(0,0,0,0.08);
   --input: rgba(0,0,0,0.14);
-  --ring: #b52838;
+  --ring: #207a73;
   --destructive: #e9152d;
   --destructive-foreground: #ffffff;
   --success: #008932;
   --success-foreground: #ffffff;
   --warning: #c55300;
   --warning-foreground: #ffffff;
-  --chart-1: #b52838;
+  --chart-1: #207a73;
   --chart-2: #ff8d28;
   --chart-3: #00c3d0;
   --chart-4: #cb30e0;
@@ -800,7 +800,7 @@ Drop-in, shadcn/ui-compatible. Works with Tailwind v4 as-is (the `@theme inline`
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.04), 0 0 0 1px rgba(0,0,0,0.08);
   --shadow-md: 0 2px 4px rgba(0,0,0,0.03), 0 12px 32px -8px rgba(0,0,0,0.1);
   --shadow-lg: 0 4px 8px rgba(0,0,0,0.04), 0 32px 64px -16px rgba(0,0,0,0.2);
-  --accent-fill: #b52838;
+  --accent-fill: #207a73;
   --glass: rgba(255,255,255,0.72);
   --glass-thick: rgba(255,255,255,0.86);
   --glass-clear: rgba(255,255,255,0.16);
@@ -818,18 +818,18 @@ Drop-in, shadcn/ui-compatible. Works with Tailwind v4 as-is (the `@theme inline`
   --primary-foreground: #000000;
   --secondary: #2c2c2e;
   --secondary-foreground: #f5f5f7;
-  --accent: #4b1924;
-  --accent-foreground: #ffa1aa;
+  --accent: #15332f;
+  --accent-foreground: #8bd8cf;
   --border: rgba(255,255,255,0.1);
   --input: rgba(255,255,255,0.17);
-  --ring: #ffa1aa;
+  --ring: #8bd8cf;
   --destructive: #ff6165;
   --destructive-foreground: #1a0204;
   --success: #4ad968;
   --success-foreground: #03160a;
   --warning: #ffa056;
   --warning-foreground: #1f0e00;
-  --chart-1: #ffa1aa;
+  --chart-1: #8bd8cf;
   --chart-2: #ff9230;
   --chart-3: #00d2e0;
   --chart-4: #db34f2;
@@ -837,7 +837,7 @@ Drop-in, shadcn/ui-compatible. Works with Tailwind v4 as-is (the `@theme inline`
   --shadow-sm: 0 0 0 1px rgba(255,255,255,0.1);
   --shadow-md: 0 12px 32px -8px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
   --shadow-lg: 0 32px 64px -16px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.1);
-  --accent-fill: #ad2737;
+  --accent-fill: #207a73;
   --glass: rgba(40,40,44,0.55);
   --glass-thick: rgba(30,30,33,0.86);
   --glass-clear: rgba(255,255,255,0.08);

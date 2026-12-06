@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="assets/logo-under-cover.svg#gh-light-mode-only"><img src="assets/logo-under-cover.svg" width="104" alt="Under Cover, the Agent Part Picker logo"></a>
-  <a href="assets/logo-under-cover-dark.svg#gh-dark-mode-only"><img src="assets/logo-under-cover-dark.svg" width="104" alt="Under Cover, the Agent Part Picker logo"></a>
+  <a href="assets/new-icon.svg#gh-light-mode-only"><img src="assets/new-icon.svg" width="104" alt="Agent Part Picker logo with three rings, one green"></a>
+  <a href="assets/new-icon-dark.svg#gh-dark-mode-only"><img src="assets/new-icon-dark.svg" width="104" alt="Agent Part Picker logo with three rings, one green"></a>
 </p>
 
 <h1 align="center">Agent Part Picker</h1>

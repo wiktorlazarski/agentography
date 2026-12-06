@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Relay Wheels</title>
+  <desc>Three compact hubs pivot in an ascending open triangle.</desc>
+  <path fill="#F5F5F7" fill-rule="evenodd" d="M118 68a35 35 0 1 1 70 0a35 35 0 1 1-70 0Z M139 68a14 14 0 1 1 28 0a14 14 0 1 1-28 0Z"/>
+  <path fill="#207A73" fill-rule="evenodd" d="M35 160a42 42 0 1 1 84 0a42 42 0 1 1-84 0Z M55 160a22 22 0 1 1 44 0a22 22 0 1 1-44 0Z"/>
+  <path fill="#F5F5F7" fill-rule="evenodd" d="M155 181a34 34 0 1 1 68 0a34 34 0 1 1-68 0Z M174 181a15 15 0 1 1 30 0a15 15 0 1 1-30 0Z"/>
+</svg>
