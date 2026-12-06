@@ -107,7 +107,7 @@ This page is the token summary. Install the full system (48 React components, th
 
 The Iced desktop app uses the following palette in place of the web accent, status and glass treatments below. The Appearance picker in the header follows the system by default and offers Light and Dark overrides. Spell `agentography` in lowercase wherever the name appears. Keep controls, selections, focus indicators and status messages monochrome.
 
-Use the Under Cover figure from `assets/logo-under-cover.svg` in the header and README. Its tilted hat brim uses the original crimson (`#b52838`), and its field coat is navy (`#202C3D`). On dark surfaces, use `assets/logo-under-cover-dark.svg` with the same brim and a light coat (`#F5F5F7`). Window and launcher icons place the light-surface mark on a rounded, light-neutral tile so the coat stays visible against desktop backgrounds.
+Use the Field Guide mark in both appearances. Its fanned ivory pages (`#F8ECD4`) reveal a detective in silhouette against a pine-green tile (`#0C3029`). The header, README and Linux launcher use `assets/app-icon.svg`. Render the window, macOS and Windows icons from the same artwork, keeping its transparent corners.
 
 | Native role | Light | Dark |
 | --- | --- | --- |

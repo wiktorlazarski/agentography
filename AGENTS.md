@@ -9,7 +9,7 @@ USE CODEX NATIVE SUBAGENTS FOR INDEPENDENT PARALLEL SUBTASKS WHEN THAT IMPROVES 
 
 ## Product and install flow
 
-Follow the native catalog section of `DESIGN.md`. Use the Under Cover mark with its original crimson hat (`#b52838`) and field coat in the header and README. The light and dark masters are `assets/logo-under-cover.svg` and `assets/logo-under-cover-dark.svg`. Derive window and launcher icons from the light mark on a neutral tile. Keep controls, selections, focus indicators, and status messages monochrome. Use bundled Inter for interface text and bundled JetBrains Mono for code, paths, and file previews. Preserve 80–150% zoom and the 100% reset. Place the light and dark screenshots immediately after the README table of contents.
+Follow the native catalog section of `DESIGN.md`. Use the Field Guide mark from `assets/app-icon.svg` for the header, README and launcher icons in both appearances. Preserve the ivory book, pine-green tile and transparent corners when exporting window and launcher icons. Keep controls, selections, focus indicators, and status messages monochrome. Use bundled Inter for interface text and bundled JetBrains Mono for code, paths, and file previews. Preserve 80–150% zoom and the 100% reset. Place the light and dark screenshots immediately after the README table of contents.
 
 Users search or filter the bundled catalog and read a component’s pinned source document. Hide decorative emoji only when rendering discovery prose. Preserve code, link destinations, upstream bytes, and exact file previews.
 

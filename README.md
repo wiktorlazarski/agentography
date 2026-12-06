@@ -1,6 +1,5 @@
 <p align="center">
-  <a href="assets/logo-under-cover.svg#gh-light-mode-only"><img src="assets/logo-under-cover.svg" width="104" alt="agentography logo, a figure in a field coat beneath a tilted crimson hat"></a>
-  <a href="assets/logo-under-cover-dark.svg#gh-dark-mode-only"><img src="assets/logo-under-cover-dark.svg" width="104" alt="agentography logo, a figure in a field coat beneath a tilted crimson hat"></a>
+  <img src="assets/app-icon.svg" width="104" alt="agentography logo, an ivory book with a detective silhouette on a pine-green tile">
 </p>
 
 <h1 align="center">agentography</h1>

@@ -175,11 +175,7 @@ impl App {
         let component = self.results.get(self.selected).copied();
         let show_detail = self.show_component && component.is_some();
         let review = matches!(self.stage, Stage::Review { .. });
-        let logo_bytes: &[u8] = if self.is_dark() {
-            include_bytes!("../../assets/logo-under-cover-dark.svg")
-        } else {
-            include_bytes!("../../assets/logo-under-cover.svg")
-        };
+        let logo_bytes: &[u8] = include_bytes!("../../assets/app-icon.svg");
         let mut header = row![
             svg(svg::Handle::from_memory(logo_bytes))
                 .width(39)
