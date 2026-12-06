@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo-under-cover.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo">
+  <img src="assets/brand-mark.svg" width="104" alt="Under Cover, the Engineering Agents Marketplace logo">
 </p>
 
 # Engineering Agents Marketplace
@@ -9,8 +9,8 @@ A desktop catalog for finding and installing subagents, skills, hooks, and other
 ## Table of contents
 
 - [About](#about)
-- [📷 Screenshots](#screenshots)
-- [🚀 Quickstart](#quickstart)
+- [Screenshots](#screenshots)
+- [Quickstart](#quickstart)
 - [Project structure](#project-structure)
 - [Contributing](#contributing)
 - [License](#license)
@@ -55,7 +55,7 @@ sudo apt-get install libfontconfig1-dev libwayland-dev libx11-dev libxkbcommon-d
 
 ### Install a component
 
-1. Search or filter by source and type, then select an entry to read its documentation.
+1. Search by name or filter by type, source, and category. Select a result to see its source formats, read its documentation, or inspect its pinned source.
 2. Select **Codex** or **Claude Code**, then click **Choose project folder** and pick the project that should receive the files.
 3. Click **Review changes**. Check the destination paths, compare the current and proposed contents, and read any compatibility notes.
 4. Click **Install changes**. The app reports how many files it changed. If you edited a proposed file after opening the review, open a fresh review before installing.

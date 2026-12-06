@@ -58,7 +58,7 @@ pub struct Asset {
     pub relative_path: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Agent,
@@ -175,6 +175,7 @@ struct SearchRow {
     text: String,
     kind: Kind,
     source: String,
+    category: String,
 }
 
 impl SearchIndex {
@@ -198,6 +199,7 @@ impl SearchIndex {
                 .to_lowercase(),
                 kind: entry.kind,
                 source: entry.source.clone(),
+                category: entry.category.to_lowercase(),
             })
             .collect();
         Self { rows }
@@ -205,12 +207,27 @@ impl SearchIndex {
 
     /// Returns indices into the original catalog, with exact and name-only matches first.
     pub fn search(&self, query: &str, kind: Option<Kind>, source: Option<&str>) -> Vec<usize> {
+        self.search_in_category(query, kind, source, None)
+    }
+
+    /// Applies a case-insensitive category filter while preserving search relevance.
+    pub fn search_in_category(
+        &self,
+        query: &str,
+        kind: Option<Kind>,
+        source: Option<&str>,
+        category: Option<&str>,
+    ) -> Vec<usize> {
+        let category = category.map(str::to_lowercase);
         let words: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
         let phrase = words.join(" ");
         let mut matches = [const { Vec::new() }; 3];
         for (index, row) in self.rows.iter().enumerate() {
             if kind.is_some_and(|kind| row.kind != kind)
                 || source.is_some_and(|source| row.source != source)
+                || category
+                    .as_deref()
+                    .is_some_and(|category| row.category != category)
                 || !words.iter().all(|word| row.text.contains(word))
             {
                 continue;

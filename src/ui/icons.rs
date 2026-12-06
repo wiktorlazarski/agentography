@@ -12,6 +12,7 @@ macro_rules! outline {
 
 #[derive(Clone, Copy)]
 pub(super) enum Icon {
+    Catalog,
     Kind(Kind),
     Search,
     Shortcuts,
@@ -21,12 +22,12 @@ pub(super) enum Icon {
     Document,
     Next,
     Previous,
-    Down,
 }
 
 impl Icon {
     pub fn draw(self, size: u32, color: Color) -> Svg<'static> {
         let bytes = match self {
+            Self::Catalog => outline!("M3 3h7v7H3z m11 0h7v7h-7z M3 14h7v7H3z m11 0h7v7h-7z"),
             Self::Kind(Kind::Agent) => outline!(
                 "M12 3v3m-6 2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Zm2 5h1m6 0h1m-6 4h4"
             ),
@@ -35,13 +36,19 @@ impl Icon {
             }
             Self::Kind(Kind::Hook) => outline!("M6 4v9a6 6 0 0 0 12 0V8m-4 4 4-4 3 5"),
             Self::Kind(Kind::Command) => outline!("M3 5h18v14H3z m4 4 3 3-3 3m6 0h4"),
-            Self::Kind(Kind::Mcp | Kind::Plugin) => {
+            Self::Kind(Kind::Mcp) => {
+                outline!("M3 4h6v5H3z m12 0h6v5h-6z M9 16h6v5H9z M6 9v3h12V9m-6 3v4")
+            }
+            Self::Kind(Kind::Plugin) => {
                 outline!("M8 3v5m8-5v5M5 8h14v2a7 7 0 0 1-14 0V8Zm7 9v4")
             }
             Self::Kind(Kind::Setting) => {
                 outline!("M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6m4-3H9m4 7v6m4-3h-4")
             }
-            Self::Kind(Kind::Mod | Kind::Sandbox) => {
+            Self::Kind(Kind::Mod) => {
+                outline!("M3 4h8v8H3z m10 2h8v7h-8z M15 5h5m-2.5-2.5v5M4 17h5")
+            }
+            Self::Kind(Kind::Sandbox) => {
                 outline!("m12 3 9 5v8l-9 5-9-5V8l9-5Zm-9 5 9 5 9-5m-9 5v8")
             }
             Self::Kind(Kind::Loop) => {
@@ -57,7 +64,6 @@ impl Icon {
             Self::Source => outline!("M14 4h6v6m0-6-9 9m-1-8H5v14h14v-5"),
             Self::Next => outline!("m9 6 6 6-6 6"),
             Self::Previous => outline!("m15 6-6 6 6 6"),
-            Self::Down => outline!("m6 9 6 6 6-6"),
         };
         svg(svg::Handle::from_memory(bytes))
             .width(size)

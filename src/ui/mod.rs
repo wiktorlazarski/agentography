@@ -3,7 +3,11 @@ mod icons;
 mod style;
 mod view;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::PathBuf,
+    sync::Arc,
+};
 
 use engineering_agents_marketplace::{
     catalog::{Catalog, Kind, SearchIndex},
@@ -15,6 +19,7 @@ const PAGE_SIZE: usize = 12;
 const FILE_PAGE_SIZE: usize = 8;
 const ALL_SOURCES: &str = "All sources";
 const ALL_TYPES: &str = "All types";
+const ALL_CATEGORIES: &str = "All categories";
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let catalog = Arc::new(Catalog::bundled()?);
@@ -57,9 +62,12 @@ struct App {
     documents: document::Documents,
     show_sources: bool,
     source_names: Vec<String>,
+    category_names: Vec<String>,
     kinds: Vec<Kind>,
     kind_names: Vec<String>,
+    kind_counts: HashMap<Kind, usize>,
     source: Option<usize>,
+    category: Option<usize>,
     kind: Option<Kind>,
     query: String,
     results: Vec<usize>,
@@ -94,6 +102,7 @@ enum Message {
     DocumentLink(String),
     Sources,
     Source(String),
+    Category(String),
     Kind(String),
     Clear,
     Select(usize),
@@ -179,8 +188,13 @@ fn top(id: &'static str) -> Task<Message> {
     operation::snap_to(id, operation::RelativeOffset::START)
 }
 
-fn reveal_row(id: &'static str, index: usize, count: usize) -> Task<Message> {
-    let y = index as f32 / count.saturating_sub(1).max(1) as f32;
+fn reveal_row(id: &'static str, index: usize, total: usize, page_size: usize) -> Task<Message> {
+    if index >= total {
+        return Task::none();
+    }
+    let start = index / page_size * page_size;
+    let count = (total - start).min(page_size);
+    let y = (index - start) as f32 / count.saturating_sub(1).max(1) as f32;
     operation::snap_to(id, operation::RelativeOffset { x: 0.0, y })
 }
 
@@ -190,12 +204,18 @@ impl App {
         let source_names = std::iter::once(ALL_SOURCES.to_owned())
             .chain(catalog.sources.iter().map(|s| s.name.clone()))
             .collect();
-        let mut kinds = Vec::new();
+        let mut kind_counts = HashMap::new();
+        let mut categories = BTreeMap::new();
         for entry in &catalog.entries {
-            if !kinds.contains(&entry.kind) {
-                kinds.push(entry.kind);
-            }
+            *kind_counts.entry(entry.kind).or_default() += 1;
+            categories
+                .entry(entry.category.to_lowercase())
+                .or_insert(&entry.category);
         }
+        let category_names = std::iter::once(ALL_CATEGORIES.to_owned())
+            .chain(categories.into_values().cloned())
+            .collect();
+        let mut kinds: Vec<_> = kind_counts.keys().copied().collect();
         kinds.sort_by_key(ToString::to_string);
         let kind_names = std::iter::once(ALL_TYPES.to_owned())
             .chain(kinds.iter().map(ToString::to_string))
@@ -207,13 +227,16 @@ impl App {
             documents: Default::default(),
             show_sources: false,
             source_names,
+            category_names,
             kinds,
             kind_names,
+            kind_counts,
             results,
             query: String::new(),
             selected: 0,
             kind: None,
             source: None,
+            category: None,
             target: Target::Codex,
             project: None,
             generation: 0,
@@ -229,13 +252,28 @@ impl App {
         self.notice = None;
     }
 
-    fn refilter(&mut self) -> Task<Message> {
-        self.invalidate();
+    fn kind_count(&self, kind: Kind) -> usize {
+        self.kind_counts.get(&kind).copied().unwrap_or_default()
+    }
+
+    fn refilter(&mut self, keep_selection: bool) -> Task<Message> {
+        let previous = self.results.get(self.selected).copied();
         let source = self.source.map(|i| self.catalog.sources[i].id.as_str());
-        self.results = self.search.search(&self.query, self.kind, source);
-        self.selected = 0;
+        let category = self.category.map(|i| self.category_names[i + 1].as_str());
+        self.results = self
+            .search
+            .search_in_category(&self.query, self.kind, source, category);
+        self.selected = previous
+            .filter(|_| keep_selection)
+            .and_then(|id| self.results.iter().position(|&i| i == id))
+            .unwrap_or(0);
+        let reveal = self.reveal_selection();
+        if self.results.get(self.selected).copied() == previous {
+            return reveal;
+        }
+        self.invalidate();
         self.show_sources = false;
-        Task::batch([top("results"), top("detail"), self.load_document()])
+        Task::batch([reveal, top("detail"), self.load_document()])
     }
 
     fn load_document(&mut self) -> Task<Message> {
@@ -266,15 +304,10 @@ impl App {
     }
 
     fn reveal_selection(&self) -> Task<Message> {
-        if self.results.is_empty() {
-            return Task::none();
+        if let Stage::Review { plan, file, .. } = &self.stage {
+            return reveal_row("paths", *file, plan.files().len(), FILE_PAGE_SIZE);
         }
-        let start = self.selected / PAGE_SIZE * PAGE_SIZE;
-        reveal_row(
-            "results",
-            self.selected - start,
-            (self.results.len() - start).min(PAGE_SIZE),
-        )
+        reveal_row("results", self.selected, self.results.len(), PAGE_SIZE)
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -296,14 +329,33 @@ impl App {
         {
             return Task::none();
         }
+        if matches!(self.stage, Stage::Review { .. })
+            && matches!(
+                message,
+                Message::Query(_)
+                    | Message::Source(_)
+                    | Message::Category(_)
+                    | Message::Kind(_)
+                    | Message::Clear
+                    | Message::Select(_)
+            )
+        {
+            return Task::none();
+        }
         match message {
             Message::Query(query) => {
                 self.query = query;
-                return self.refilter();
+                return self.refilter(false);
             }
             Message::Source(name) => {
                 self.source = self.catalog.sources.iter().position(|s| s.name == name);
-                return self.refilter();
+                return self.refilter(true);
+            }
+            Message::Category(name) => {
+                self.category = self.category_names[1..]
+                    .iter()
+                    .position(|label| label == &name);
+                return self.refilter(true);
             }
             Message::Kind(name) => {
                 self.kind = self
@@ -311,13 +363,14 @@ impl App {
                     .iter()
                     .copied()
                     .find(|kind| kind.to_string() == name);
-                return self.refilter();
+                return self.refilter(true);
             }
             Message::Clear => {
                 self.query.clear();
                 self.kind = None;
                 self.source = None;
-                return self.refilter();
+                self.category = None;
+                return self.refilter(false);
             }
             Message::Select(index) => return self.select(index, false),
             Message::WindowResized => return self.reveal_selection(),
@@ -329,16 +382,15 @@ impl App {
                 } = &mut self.stage
                 {
                     if !plan.files().is_empty() {
-                        *file = file
+                        let next_file = file
                             .saturating_add_signed(offset)
                             .min(plan.files().len() - 1);
+                        if next_file == *file {
+                            return Task::none();
+                        }
+                        *file = next_file;
                         *content_page = 0;
-                        return reveal_row(
-                            "paths",
-                            *file % FILE_PAGE_SIZE,
-                            (plan.files().len() - *file / FILE_PAGE_SIZE * FILE_PAGE_SIZE)
-                                .min(FILE_PAGE_SIZE),
-                        );
+                        return Task::batch([self.reveal_selection(), top("detail")]);
                     }
                 } else {
                     return self.select(self.selected.saturating_add_signed(offset), true);
@@ -423,8 +475,9 @@ impl App {
                     *file = index;
                     *content_page = 0;
                     if page_changed {
-                        return top("paths");
+                        return Task::batch([top("paths"), top("detail")]);
                     }
+                    return top("detail");
                 }
             }
             Message::MovePart(offset) => {
@@ -435,9 +488,13 @@ impl App {
                 } = &mut self.stage
                     && let Some(change) = plan.files().get(*file)
                 {
-                    *content_page = content_page
+                    let next_page = content_page
                         .saturating_add_signed(offset)
                         .min(view::part_count(change) - 1);
+                    if next_page != *content_page {
+                        *content_page = next_page;
+                        return top("detail");
+                    }
                 }
             }
             Message::Install => {
@@ -467,14 +524,14 @@ impl App {
                     ),
                 });
                 return close_after.map_or_else(
-                    || Task::batch([top("detail"), self.load_document()]),
+                    || Task::batch([self.reveal_selection(), top("detail"), self.load_document()]),
                     window::close,
                 );
             }
             Message::Escape(_) if self.show_shortcuts => self.show_shortcuts = false,
             Message::Escape(event::Status::Ignored) | Message::Back => {
                 self.invalidate();
-                return Task::batch([top("detail"), self.load_document()]);
+                return Task::batch([self.reveal_selection(), top("detail"), self.load_document()]);
             }
             Message::Sources => self.show_sources = !self.show_sources,
             Message::RetryDocument => {
@@ -520,7 +577,18 @@ impl App {
             Message::LinkOpened(generation, Err(error)) if generation == self.generation => {
                 self.notice = Some(format!("Could not open the upstream link. {error}"))
             }
-            Message::FocusSearch => return operation::focus("search"),
+            Message::FocusSearch => {
+                if matches!(self.stage, Stage::Review { .. }) {
+                    self.invalidate();
+                    return Task::batch([
+                        operation::focus("search"),
+                        self.reveal_selection(),
+                        top("detail"),
+                        self.load_document(),
+                    ]);
+                }
+                return operation::focus("search");
+            }
             Message::Tab(true) => return operation::focus_previous(),
             Message::Tab(false) => return operation::focus_next(),
             Message::Shortcuts => self.show_shortcuts = !self.show_shortcuts,
@@ -547,6 +615,75 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use engineering_agents_marketplace::catalog::{Entry, Source};
+
+    #[test]
+    fn facets_keep_the_component_and_query_selects_the_best_match() {
+        let sources = ["first", "second"].map(|name| Source {
+            id: name.into(),
+            name: name.into(),
+            repository: String::new(),
+            revision: String::new(),
+        });
+        let entries = [
+            ("Widget Pro", Kind::Agent, "first", "Engineering"),
+            ("Widget", Kind::Agent, "first", "engineering"),
+            ("Widget Helper", Kind::Agent, "second", "Engineering"),
+            ("Designer", Kind::Agent, "first", "Design"),
+            ("Widget Skill", Kind::Skill, "first", "engineering"),
+            ("Unrelated", Kind::Agent, "first", "Engineering"),
+        ]
+        .map(|(name, kind, source, category)| Entry {
+            id: name.into(),
+            name: name.into(),
+            kind,
+            category: category.into(),
+            source: source.into(),
+            description: String::new(),
+            variants: Vec::new(),
+        });
+        let mut app = App::new(Arc::new(Catalog {
+            sources: sources.into(),
+            entries: entries.into(),
+        }));
+        assert_eq!(
+            app.category_names,
+            [ALL_CATEGORIES, "Design", "Engineering"]
+        );
+
+        let _ = app.update(Message::Select(1));
+        let _ = app.update(Message::Sources);
+        for filter in [
+            Message::Category("Engineering".into()),
+            Message::Source("first".into()),
+            Message::Kind(Kind::Agent.to_string()),
+        ] {
+            let _ = app.update(filter);
+            assert_eq!(app.results[app.selected], 1);
+            assert!(app.show_sources);
+        }
+        assert_eq!(app.results, [0, 1, 5]);
+        assert_eq!(app.kind_count(Kind::Agent), 5);
+        assert_eq!(app.kind_count(Kind::Hook), 0);
+
+        let _ = app.update(Message::Select(0));
+        app.stage = Stage::Previewing;
+        let generation = app.generation;
+        let _ = app.update(Message::Query("widget".into()));
+        assert_eq!(app.results, [1, 0]);
+        assert_eq!(app.results[app.selected], 1);
+        let _ = app.update(Message::Previewed(generation, Err("outdated".into())));
+        assert!(matches!(app.stage, Stage::Details));
+        assert!(app.notice.is_none());
+
+        let _ = app.update(Message::Query("missing".into()));
+        assert!(app.results.is_empty());
+        let _ = app.update(Message::Move(1));
+        let _ = app.update(Message::Clear);
+        assert_eq!(app.results, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(app.selected, 0);
+        assert_eq!((app.category, app.source, app.kind), (None, None, None));
+    }
 
     #[test]
     fn escape_dismisses_help_before_leaving_the_review() {
@@ -577,7 +714,17 @@ mod tests {
                     if Arc::ptr_eq(reviewed, &plan)
             ));
         }
+        let _ = app.update(Message::Query("stale input".into()));
+        assert!(app.query.is_empty());
+        assert!(matches!(app.stage, Stage::Review { .. }));
         let _ = app.update(Message::Escape(event::Status::Ignored));
+        assert!(matches!(app.stage, Stage::Details));
+        app.stage = Stage::Review {
+            plan,
+            file: 0,
+            content_page: 0,
+        };
+        let _ = app.update(Message::FocusSearch);
         assert!(matches!(app.stage, Stage::Details));
     }
 
@@ -626,6 +773,10 @@ mod tests {
     fn resizing_reveals_the_current_catalog_selection() {
         let mut app = App::new(Arc::new(Catalog::bundled().unwrap()));
         let _ = app.update(Message::Select(PAGE_SIZE + 3));
+        let entry = app.results[app.selected];
+        let _ = app.update(Message::Kind(app.catalog.entries[entry].kind.to_string()));
+        assert_eq!(app.results[app.selected], entry);
+        let _ = app.update(Message::Kind(ALL_TYPES.into()));
         assert_eq!(app.update(Message::WindowResized).units(), 1);
         assert_eq!(app.selected, PAGE_SIZE + 3);
         app.results.clear();
