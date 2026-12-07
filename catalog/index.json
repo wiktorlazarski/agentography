@@ -10,7 +10,7 @@
       "id": "claude-code-templates",
       "name": "Claude Code Templates",
       "repository": "davila7/claude-code-templates",
-      "revision": "28ca40e4858b33fd711d7765e0ea174e3d1e6f7c"
+      "revision": "c32802dc95923c5862b12a462c96e61b5dc0ecd4"
     },
     {
       "id": "voltagent",
@@ -57032,6 +57032,87 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/skills/productivity/podcast-to-notion/source.json",
+      "source": "claude-code-templates",
+      "kind": "skill",
+      "category": "productivity",
+      "name": "podcast-to-notion",
+      "description": "Local-first Apple Silicon Podwise-style podcast automation skill. Use when the user shares a podcast episode link (Xiaoyuzhou, Apple Podcasts, RSS, Spotify, YouTube) or local audio file and wants full speaker-diarized transcription (local MLX + CoreML, zero external ASR/LLM APIs), optional English-Chinese bilingual translation, Podwise-style structured notes (Summary, Takeaways, Q&A, Keywords, Highlights, Mindmap, chaptered Transcript), and direct Notion sync via Notion MCP.",
+      "discovery_category": "Productivity & collaboration",
+      "discovery_topic": "Notes & knowledge",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "0948f670115588e692bc258c0f03e47150259519c8b21cebca844a05d1a43304",
+              "executable": false
+            },
+            {
+              "path": "SKILL.md",
+              "sha256": "1d194532b3ab2a03575d5daa62fd862bcfa04e1c52e082b1d757c09db644e575",
+              "executable": false
+            },
+            {
+              "path": "config/notion.example.json",
+              "sha256": "632e9895e44851767034653de132bc8f7ab8870e5ef7798b90186ffcde475fe5",
+              "executable": false
+            },
+            {
+              "path": "prompts/podwise_synthesis.md",
+              "sha256": "126087da6d1c003901e0bf21c44fdcc245978a56f31b9e3ee76004243dbe3205",
+              "executable": false
+            },
+            {
+              "path": "pyproject.toml",
+              "sha256": "bc150ad3f855111954885f09be69a4ca009ef5dc06dda837b526fc1ecd2586e8",
+              "executable": false
+            },
+            {
+              "path": "src/podcast_pipeline/__init__.py",
+              "sha256": "1ff9771d6683c85538e3623ca04913c9bef4fc56a30b1e8fa1502e01055fe085",
+              "executable": false
+            },
+            {
+              "path": "src/podcast_pipeline/audio.py",
+              "sha256": "d25b01a9615078d173ae9ad04858971fe87590e04d1313759a78c5ce0c327687",
+              "executable": false
+            },
+            {
+              "path": "src/podcast_pipeline/diarize.py",
+              "sha256": "e7621315418395c840165f9eab50966106df63a517afb5c3701da2877cbc078d",
+              "executable": false
+            },
+            {
+              "path": "src/podcast_pipeline/ingest.py",
+              "sha256": "84c156d5cbd61abc3007781954e97d39c8ca3e850f127b536292f3fc032f4ca5",
+              "executable": false
+            },
+            {
+              "path": "src/podcast_pipeline/render_notion_md.py",
+              "sha256": "b8f266a7e32d74550d91e5535eb42b007a3c045dafc78dc14f3c9b347be09ca0",
+              "executable": false
+            },
+            {
+              "path": "src/podcast_pipeline/schema.py",
+              "sha256": "8adf2da0c2bf145d67f799a630dd5a7c1e12a31e7e4d928f7e8c43babf1376ea",
+              "executable": false
+            },
+            {
+              "path": "src/podcast_pipeline/transcribe.py",
+              "sha256": "2a57c56e3cb623c83ac4157b85c84604dc362b432f3a519eba7c406c7ec49699",
+              "executable": false
+            }
+          ],
+          "repository": "JinghaoZhao/podcast-to-notion-skill",
+          "revision": "d8eb9076eb99eddfd27463801e64aee2387dcdb9",
+          "upstream_path": "cli-tool/components/skills/productivity/podcast-to-notion/source.json"
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/agents/ffmpeg-clip-team/podcast-transcriber.md",
       "source": "claude-code-templates",
       "kind": "agent",
@@ -74123,6 +74204,29 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/mcps/devtools/shipvet.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "devtools",
+      "name": "shipvet",
+      "description": "Zero-dependency local-first AI code security, 7-ecosystem slopsquatting, copyleft license & SBOM, AI context token-cost budget, OpenAPI, IaC, and MCP config pre-flight gate. Stdio, no API key required; MIT Free Core with optional Pro tools. Official MCP Registry: io.github.bradley0710/shipvet.",
+      "discovery_category": "Software development",
+      "discovery_topic": "Architecture & maintenance",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/devtools/shipvet.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/devtools/shipvet.json",
+              "sha256": "75a09db3fc4bdb6072e8f294e7cd0d9888d8bf02d9398976e225e0a6ed53ef71",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/skills/security/shodan-reconnaissance/SKILL.md",
       "source": "claude-code-templates",
       "kind": "skill",
@@ -86784,6 +86888,47 @@
               "executable": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/skills/development/verifier-avant-affirmer/source.json",
+      "source": "claude-code-templates",
+      "kind": "skill",
+      "category": "development",
+      "name": "verifier-avant-affirmer",
+      "description": "Verify before asserting. Mandatory protocol before any NEGATIVE or COMPLETENESS claim about a system: \"it doesn't exist\", \"this service isn't running\", \"no file\", \"the agent never replied\", \"it's already done\", \"I can't do that\", \"the scope is covered\" -- and before publishing any number produced by a scan, count or probe. Use it as soon as you are about to write an absence, an incapacity, a \"done\" status or a figure, even when it is only one sentence in a report about…",
+      "discovery_category": "Software development",
+      "discovery_topic": "Developer tools",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "verifier-avant-affirmer/SKILL.md",
+          "files": [
+            {
+              "path": "verifier-avant-affirmer/LICENSE",
+              "sha256": "3af82b688e0e0e51cfcd7a76a8a1d04add664566e5ed55cc5426302f4bfe914c",
+              "executable": false
+            },
+            {
+              "path": "verifier-avant-affirmer/SKILL.md",
+              "sha256": "69cd41ffa2dd58f6da51cf23a5acfc23f14346f6590ee93d14cb7f4e24918221",
+              "executable": false
+            },
+            {
+              "path": "verifier-avant-affirmer/SKILL_EN.md",
+              "sha256": "69cd41ffa2dd58f6da51cf23a5acfc23f14346f6590ee93d14cb7f4e24918221",
+              "executable": false
+            },
+            {
+              "path": "verifier-avant-affirmer/SKILL_FR.md",
+              "sha256": "f54e6efede6e7bd74937b8093068484079d92b53bf12f0da3a3a81db5a6c9bfd",
+              "executable": false
+            }
+          ],
+          "repository": "AAAA-Coalition/claude-code-discipline-skills",
+          "revision": "123b171cbb3ebdbd92c9da5b4a713a5cb8c2fc11",
+          "upstream_path": "cli-tool/components/skills/development/verifier-avant-affirmer/source.json"
         }
       ]
     },
