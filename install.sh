@@ -112,7 +112,7 @@ if [[ -z "$binary" ]]; then
     command -v cargo >/dev/null || fail "Install Rust with rustup before running this installer."
     build=$(mktemp -d "${TMPDIR:-/tmp}/eam-build.XXXXXX")
     printf 'Building %s\n' "$name"
-    cargo install --path . --bin "$executable" --locked --no-track --quiet --root "$build"
+    cargo install --path . --bin "$executable" --locked --no-track --root "$build"
     binary=$build/bin/$executable
 fi
 [[ -f "$binary" && -x "$binary" ]] || fail "The desktop executable was not found at $binary"
