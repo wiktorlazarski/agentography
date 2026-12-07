@@ -36,22 +36,22 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
 **Filter by category and topic, then scroll through the matching skills**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark.png">
-  <img src="docs/screenshots/catalog.png" alt="The catalog shows 20 skills in a scrollable list under Test automation, with the e2e skill selected and its documentation open">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark-6b7b8fbd3b.png">
+  <img src="docs/screenshots/catalog.png" width="1180" alt="The catalog shows 20 skills in a scrollable list under Test automation, with the e2e skill selected and its documentation open">
 </picture>
 
 **Choose a destination for the component**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark.png">
-  <img src="docs/screenshots/choose-project.png" alt="The destination chooser shows the rust-borrowing project selected for the git-status command in Codex">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark-90891c2a14.png">
+  <img src="docs/screenshots/choose-project.png" width="980" alt="The destination chooser shows the rust-borrowing project selected for the git-status command in Codex">
 </picture>
 
 **Review project changes before installing**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
-  <img src="docs/screenshots/review.png" alt="The install review shows the proposed SKILL.md for git-status in the rust-borrowing project, with a compatibility note for Codex">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark-f689b64cad.png">
+  <img src="docs/screenshots/review.png" width="1180" alt="The install review shows the proposed SKILL.md for git-status in the rust-borrowing project, with a compatibility note for Codex">
 </picture>
 
 <a name="install-the-desktop-app"></a>
