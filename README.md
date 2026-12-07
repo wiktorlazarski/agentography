@@ -33,25 +33,25 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
 
 ## 📸 Inside the catalog and install review
 
-**Find a skill by category and topic**
+**Filter by category and topic, then scroll through the matching skills**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/catalog-dark.png">
-  <img src="docs/screenshots/catalog.png" alt="Catalog filtered to skills in Testing &amp; review and Test automation, with the selected end-to-end testing skill open">
+  <img src="docs/screenshots/catalog.png" alt="The catalog shows 20 skills in a scrollable list under Test automation, with the e2e skill selected and its documentation open">
 </picture>
 
 **Choose a destination for the component**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark.png">
-  <img src="docs/screenshots/choose-project.png" alt="Choose destination with Project selected, recent folders listed under Codex and Claude Code, and Global available">
+  <img src="docs/screenshots/choose-project.png" alt="The destination chooser shows the rust-borrowing project selected for the git-status command in Codex">
 </picture>
 
 **Review project changes before installing**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
-  <img src="docs/screenshots/review.png" alt="Frontend Developer project review showing the absolute path for the proposed Codex TOML file and the metadata omitted during conversion">
+  <img src="docs/screenshots/review.png" alt="The install review shows the proposed SKILL.md for git-status in the rust-borrowing project, with a compatibility note for Codex">
 </picture>
 
 <a name="install-the-desktop-app"></a>
