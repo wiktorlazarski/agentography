@@ -12,6 +12,7 @@ pub(super) enum ChooserFocus {
     ScopeChoice(Scope),
     GlobalTarget(Target),
     Cell(usize, Target),
+    Remove(usize),
     Add,
     Cancel,
     Confirm,
@@ -29,10 +30,7 @@ pub(super) struct ProjectChooser {
 
 impl ProjectChooser {
     pub(super) fn new(app: &App) -> Self {
-        let mut projects = app.recent_projects.clone();
-        if let Some(current) = &app.project {
-            recent_projects::remember(&mut projects, current);
-        }
+        let projects = app.recent_projects.clone();
         let selected = app
             .project
             .as_ref()
@@ -73,8 +71,11 @@ impl ProjectChooser {
         if self.scope == Scope::Global {
             stops.push(GlobalTarget(self.target));
         } else {
-            if !self.projects.is_empty() {
-                stops.push(Cell(self.selected.unwrap_or(0), self.target));
+            for row in 0..self.projects.len() {
+                if row == self.selected.unwrap_or(0) {
+                    stops.push(Cell(row, self.target));
+                }
+                stops.push(Remove(row));
             }
             stops.push(Add);
         }
@@ -91,10 +92,11 @@ impl ProjectChooser {
     }
 
     pub(super) fn reveal_focus(&self) -> Task<Message> {
-        if let ChooserFocus::Cell(row, target) = self.focus {
-            return view::reveal_project(row, target);
+        match self.focus {
+            ChooserFocus::Cell(row, target) => view::reveal_project(row, target),
+            ChooserFocus::Remove(row) => view::reveal_project(row, self.target),
+            _ => Task::none(),
         }
-        Task::none()
     }
 }
 
@@ -188,6 +190,34 @@ impl App {
                 chooser.select(row, target);
                 Task::none()
             }
+            Message::RemoveRecentProject(path) if chooser.scope == Scope::Project => {
+                let Some(row) = chooser.projects.iter().position(|project| project == &path) else {
+                    return Task::none();
+                };
+                if self.recent_projects.contains(&path)
+                    && let Some(directory) = &self.preferences_dir
+                    && let Err(error) = recent_projects::remove(directory, &path)
+                {
+                    chooser.error = Some(format!(
+                        "Could not remove the folder from recent projects. {error}"
+                    ));
+                    return Task::none();
+                }
+                self.recent_projects.retain(|project| project != &path);
+                chooser.projects.remove(row);
+                match chooser.selected {
+                    Some(index) if index == row => chooser.selected = None,
+                    Some(index) if index > row => chooser.selected = Some(index - 1),
+                    _ => {}
+                }
+                chooser.focus = if chooser.projects.is_empty() {
+                    ChooserFocus::Add
+                } else {
+                    ChooserFocus::Cell(chooser.selected.unwrap_or(0), chooser.target)
+                };
+                chooser.error = None;
+                chooser.reveal_focus()
+            }
             Message::CancelChooser | Message::Escape(_) => {
                 self.chooser = None;
                 Task::none()
@@ -258,6 +288,9 @@ impl App {
                         Message::GlobalTarget(Target::ClaudeCode)
                     }
                     (Add, Named::Enter | Named::Space) => Message::AddProject,
+                    (Remove(row), Named::Enter | Named::Space) => {
+                        Message::RemoveRecentProject(chooser.projects[row].clone())
+                    }
                     (Confirm, Named::Enter | Named::Space) => Message::ConfirmProject,
                     (Cell(row, target), Named::Enter)
                         if chooser.selected == Some(row) && chooser.target == target =>

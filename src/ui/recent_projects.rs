@@ -59,6 +59,16 @@ pub(super) fn save(directory: &Path, path: &Path) -> io::Result<()> {
             "expected an absolute project path",
         ));
     }
+    update(directory, |projects| remember(projects, path))
+}
+
+pub(super) fn remove(directory: &Path, path: &Path) -> io::Result<()> {
+    update(directory, |projects| {
+        projects.retain(|project| project != path)
+    })
+}
+
+fn update(directory: &Path, edit: impl FnOnce(&mut Vec<PathBuf>)) -> io::Result<()> {
     fs::create_dir_all(directory)?;
     // Keep the lock on a separate inode so replacing the history preserves mutual exclusion.
     let lock = fs::File::options()
@@ -70,7 +80,7 @@ pub(super) fn save(directory: &Path, path: &Path) -> io::Result<()> {
     lock.lock()?;
     let directory = Dir::open_ambient_dir(directory, ambient_authority())?;
     let mut projects = read(&directory)?;
-    remember(&mut projects, path);
+    edit(&mut projects);
     let paths: Vec<_> = projects.iter().map(|project| project.as_os_str()).collect();
     let mut file = TempFile::new(&directory)?;
     #[cfg(unix)]
@@ -117,6 +127,17 @@ mod tests {
         assert!(load(&settings).is_empty());
         save(&settings, root).unwrap();
         assert_eq!(load(&settings), [root]);
+    }
+
+    #[test]
+    fn removing_one_folder_keeps_another_instances_newer_history() {
+        let prefs = tempfile::tempdir().unwrap();
+        let removed = prefs.path().join("removed");
+        let newest = prefs.path().join("newest");
+        save(prefs.path(), &removed).unwrap();
+        save(prefs.path(), &newest).unwrap();
+        remove(prefs.path(), &removed).unwrap();
+        assert_eq!(load(prefs.path()), [newest]);
     }
 
     #[test]

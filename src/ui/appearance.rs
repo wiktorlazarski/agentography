@@ -49,7 +49,7 @@ impl fmt::Display for Appearance {
     }
 }
 
-pub(super) fn config_dir() -> Option<PathBuf> {
+pub(crate) fn config_dir() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     let base = env::home_dir()?.join("Library/Application Support");
     #[cfg(windows)]

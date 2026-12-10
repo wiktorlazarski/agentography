@@ -60,6 +60,21 @@ function Get-InstalledPath($path) {
     throw "Cannot identify the installation path at $path"
 }
 
+function Get-OfficialBuildRevision {
+    # Git is optional for installations from a source archive.
+    $ErrorActionPreference = 'SilentlyContinue'
+    if (-not (Get-Command git -CommandType Application)) { return }
+    $prefix = & git rev-parse --show-prefix 2>$null
+    if ($LASTEXITCODE -ne 0 -or $prefix) { return }
+    $origin = & git remote get-url origin 2>$null
+    $official = '^(https://github\.com/|ssh://git@github\.com/|git@github\.com:)wiktorlazarski/agentography(\.git)?/?$'
+    if ($LASTEXITCODE -ne 0 -or $origin -cnotmatch $official) { return }
+    $changes = & git status --porcelain=v1 --untracked-files=normal 2>$null
+    if ($LASTEXITCODE -ne 0 -or $changes) { return }
+    $revision = & git rev-parse --verify 'HEAD^{commit}' 2>$null
+    if ($LASTEXITCODE -eq 0 -and $revision -cmatch '^[0-9a-f]{40}$') { return $revision }
+}
+
 function Assert-Destination {
     if ((Test-Path -LiteralPath $destination) -and -not (Test-AppDirectory $destination)) {
         throw "Found an unrelated application at $destination"
@@ -112,6 +127,13 @@ Push-Location -LiteralPath $PSScriptRoot
 
 try {
     $binary = $env:EAM_INSTALL_BINARY
+    $expected = $env:EAM_INSTALL_EXPECTED_REVISION
+    $buildRevision = $env:EAM_INSTALL_NEXT_REVISION
+    $update = ($null -ne $expected -or $null -ne $buildRevision)
+    if ($update -and (-not $binary -or $expected -cnotmatch '\A[0-9a-f]{40}\z' -or
+        $buildRevision -cnotmatch '\A[0-9a-f]{40}\z' -or $expected -ceq $buildRevision)) {
+        throw 'An app update requires a built binary and two distinct full commit revisions.'
+    }
     if (-not $binary) {
         if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
             throw 'Install Rust with rustup before running this installer.'
@@ -119,8 +141,15 @@ try {
         $build = Join-Path ([IO.Path]::GetTempPath()) "eam-build-$([Guid]::NewGuid())"
         [void][IO.Directory]::CreateDirectory($build)
         Write-Host "Building $name"
-        & cargo install --path . --bin $binaryName --locked --no-track --quiet --root $build
-        if ($LASTEXITCODE -ne 0) { throw 'The desktop build failed.' }
+        $previousRevision = $env:AGENTOGRAPHY_BUILD_REVISION
+        try {
+            $buildRevision = Get-OfficialBuildRevision
+            $env:AGENTOGRAPHY_BUILD_REVISION = $buildRevision
+            & cargo install --path . --bin $binaryName --locked --no-track --quiet --root $build
+            if ($LASTEXITCODE -ne 0) { throw 'The desktop build failed.' }
+        } finally {
+            $env:AGENTOGRAPHY_BUILD_REVISION = $previousRevision
+        }
         $binary = Join-Path $build "bin\$executable"
     }
     if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) {
@@ -133,6 +162,14 @@ try {
     [void](New-Item -ItemType Directory -Path $lockPath)
     $lock = $lockPath
     Assert-Destination
+    if ($update) {
+        # A manual install may have replaced the app while the updater compiled.
+        $receipt = Get-Item -LiteralPath (Join-Path $destination '.app-update-revision') -Force -ErrorAction SilentlyContinue
+        if (-not $receipt -or $receipt.PSIsContainer -or ($receipt.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            $receipt.Length -ne 40 -or [IO.File]::ReadAllText($receipt.FullName) -cne $expected) {
+            exit 75
+        }
+    }
 
     $stage = Join-Path $applications ".eam-install-$([Guid]::NewGuid())"
     $incoming = Join-Path $stage 'incoming'
@@ -141,6 +178,12 @@ try {
     Copy-Item -LiteralPath $binary -Destination (Join-Path $incoming $executable)
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\app-icon.ico') -Destination (Join-Path $incoming 'AppIcon.ico')
     Set-Content -LiteralPath (Join-Path $incoming '.app-id') -Value $id -Encoding Ascii
+    if ($buildRevision) {
+        [IO.File]::WriteAllText((Join-Path $incoming '.app-update-revision'), $buildRevision, [Text.Encoding]::ASCII)
+    }
+    if ($env:EAM_INSTALL_ROOT) {
+        Set-Content -LiteralPath (Join-Path $incoming '.custom-install-root') -Value '1' -Encoding Ascii -NoNewline
+    }
 
     $existingDir = Get-InstalledPath $destination
     $existingShortcut = Get-InstalledPath $shortcut
@@ -204,3 +247,4 @@ try {
     }
     Pop-Location
 }
+if ($update) { exit 0 }
