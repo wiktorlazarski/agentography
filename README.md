@@ -19,6 +19,7 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
 - [💻 Install the desktop app](#install-the-desktop-app)
   - [⌨️ macOS and Linux](#macos-and-linux)
   - [🪟 Windows](#windows)
+  - [🔄 Automatic app updates](#automatic-app-updates)
 - [🔎 Find a component by task](#find-a-component-by-task)
 - [🧩 Install your first component](#install-your-first-component)
   - [📦 What gets installed](#what-gets-installed)
@@ -40,11 +41,11 @@ agentography is a desktop app for browsing a bibliography of agents, skills, hoo
   <img src="docs/screenshots/catalog.png" alt="The catalog shows 20 skills in a scrollable list under Test automation, with the e2e skill selected and its documentation open">
 </picture>
 
-**Choose a destination for the component**
+**Choose a project and manage recent folders**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/choose-project-dark.png">
-  <img src="docs/screenshots/choose-project.png" alt="The destination chooser shows the rust-borrowing project selected for the git-status command in Codex">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/project-list-dark.png">
+  <img src="docs/screenshots/project-list-light.png" width="980" alt="Choose destination lists three recent folders, each with a Remove button. The rust-borrowing folder is selected for Codex.">
 </picture>
 
 **Review project changes before installing**
@@ -109,6 +110,21 @@ git remote set-url origin https://github.com/wiktorlazarski/agentography.git
 
 </details>
 
+<a name="automatic-app-updates"></a>
+
+### 🔄 Automatic app updates
+
+If you installed an earlier version, run the installer once more from a clean checkout of the official repository’s current `main` branch. In an existing clean checkout, run `git switch main` and `git pull --ff-only` first. If you have local changes, use the clone and install commands above in a new directory.
+
+On launch, the installed app checks the official `main` branch for a newer commit. When one is available, agentography downloads it to a temporary folder, then builds the full app with its bundled catalog in the background. Keep Git, Rust, and the build tools for your platform installed. You can keep browsing while the build runs.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/update-building-dark.png">
+  <img src="docs/screenshots/update-building-light.png" width="1180" alt="A banner above the open catalog reads “Building an app update. You can keep working.”">
+</picture>
+
+On Windows, close agentography when the banner says the update is ready so it can finish installing. On all platforms, the new version opens the next time you launch the app.
+
 <a name="find-a-component-by-task"></a>
 
 ## 🔎 Find a component by task
@@ -132,7 +148,7 @@ In a narrow window, click a result or press **Enter** to read it. **Back to cata
 1. Search for **Frontend Developer** and select the agent from **Agency Agents**. Read its instructions under **Documentation**. The **Source** tab links to the repository, pinned revision, and definition file.
 2. Select **Choose destination** (or **Change** if a destination is already selected).
 
-   - **Project** is the default. Choose **Add project…** to pick a folder, or select a recent one. Pick **Codex** or **Claude Code** in its row, then **Use project**.
+   - **Project** is the default. Choose **Add project…** to pick a folder, or select a recent one. Pick **Codex** or **Claude Code** in its row, then **Use project**. **Remove** takes the folder off the recent list immediately, even if you cancel the chooser. Its files stay on disk.
    - Choose **Global** to install for your account across projects. Select **Codex** or **Claude Code**, check the configuration folder shown, then select **Use global**.
 
 3. Select **Review changes**. Check the scope, target, and absolute path. Choose a file to compare **Current** with **Proposed**. For Frontend Developer, Claude Code gets a Markdown agent and Codex gets a converted TOML file. The review explains what the conversion omits.
@@ -175,7 +191,7 @@ The bundled index includes two collections and six individually selected compone
 | [Trail of Bits](https://github.com/trailofbits/skills) | `property-based-testing` for writing and reviewing property-based tests |
 | [Sentry](https://github.com/getsentry/skills) | `skill-scanner` for checking agent skills |
 
-The refresh runs on the default branch every Monday at 05:23 UTC. It verifies the rebuilt index, tests component installs, and runs the Rust library tests. When the index changes, the workflow opens or updates a draft pull request containing only `catalog/index.json`. After it merges, update your checkout and rerun the desktop installer for the new catalog. [Refresh workflow](.github/workflows/refresh-catalog.yml)
+The refresh runs on the default branch every Monday at 05:23 UTC. It verifies the rebuilt index, tests component installs, and runs the Rust library tests. When the index changes, the workflow opens or updates a draft pull request containing only `catalog/index.json`. After it merges, the next app update includes the new catalog. [Automatic app updates](#automatic-app-updates) · [Refresh workflow](.github/workflows/refresh-catalog.yml)
 
 <a name="project-structure"></a>
 
