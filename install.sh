@@ -9,6 +9,7 @@ name=agentography
 id=io.github.wiktorlazarski.engineering-agents-marketplace
 executable=$name
 platform=$(uname -s)
+receipt=.app-update-revision
 
 fail() {
     printf '%s\n' "$*" >&2
@@ -25,6 +26,7 @@ case "$platform" in
             directory=$HOME/Applications
         fi
         destination=$directory/$name.app
+        receipt=Contents/Resources/$receipt
         ;;
     Linux)
         directory=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -108,10 +110,26 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 binary=${EAM_INSTALL_BINARY:-}
+expected=${EAM_INSTALL_EXPECTED_REVISION:-}
+build_revision=${EAM_INSTALL_NEXT_REVISION:-}
+if [[ -n ${EAM_INSTALL_EXPECTED_REVISION+x}${EAM_INSTALL_NEXT_REVISION+x} ]]; then
+    [[ -n "$binary" && "$expected" =~ ^[0-9a-f]{40}$ && "$build_revision" =~ ^[0-9a-f]{40}$ && "$expected" != "$build_revision" ]] ||
+        fail "An app update requires a built binary and two distinct full commit revisions."
+fi
 if [[ -z "$binary" ]]; then
     command -v cargo >/dev/null || fail "Install Rust with rustup before running this installer."
     build=$(mktemp -d "${TMPDIR:-/tmp}/eam-build.XXXXXX")
     printf 'Building %s\n' "$name"
+    unset AGENTOGRAPHY_BUILD_REVISION
+    official='^(https://github\.com/|ssh://git@github\.com/|git@github\.com:)wiktorlazarski/agentography(\.git)?/?$'
+    if command -v git >/dev/null &&
+        prefix=$(git rev-parse --show-prefix 2>/dev/null) && [[ -z "$prefix" ]] &&
+        origin=$(git remote get-url origin 2>/dev/null) && [[ "$origin" =~ $official ]] &&
+        changes=$(git status --porcelain=v1 --untracked-files=normal 2>/dev/null) && [[ -z "$changes" ]] &&
+        revision=$(git rev-parse --verify 'HEAD^{commit}' 2>/dev/null) && [[ "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+        export AGENTOGRAPHY_BUILD_REVISION="$revision"
+        build_revision=$revision
+    fi
     cargo install --path . --bin "$executable" --locked --no-track --root "$build"
     binary=$build/bin/$executable
 fi
@@ -122,6 +140,12 @@ lock_path=$directory/.$id.install-lock
 mkdir -- "$lock_path" || fail "Another installer is using $directory"
 lock=$lock_path
 check_destination
+if [[ -n "$expected" ]]; then
+    # A manual install may have replaced the app while the updater compiled.
+    [[ -f "$destination/$receipt" && ! -L "$destination/$receipt" ]] &&
+        [[ "$platform" != Darwin || ! -L "$destination/Contents/Resources" ]] &&
+        printf '%s' "$expected" | cmp -s - "$destination/$receipt" || exit 75
+fi
 stage=$(mktemp -d "$directory/.eam-install.XXXXXX")
 if [[ "$platform" = Darwin ]]; then
     incoming=$stage/staged.app
@@ -148,8 +172,6 @@ if [[ "$platform" = Darwin ]]; then
 </dict>
 </plist>
 PLIST
-    codesign --force --sign - --timestamp=none "$incoming"
-    codesign --verify --strict "$incoming"
 else
     incoming=$stage/incoming
     mkdir -p -- "$incoming" "$directory/applications"
@@ -169,6 +191,13 @@ Terminal=false
 Categories=Development;
 X-Marketplace-Id=$id
 DESKTOP
+fi
+if [[ -n "$build_revision" ]]; then
+    printf '%s' "$build_revision" > "$incoming/$receipt"
+fi
+if [[ "$platform" = Darwin ]]; then
+    codesign --force --sign - --timestamp=none "$incoming"
+    codesign --verify --strict "$incoming"
 fi
 
 if [[ -d "$destination" ]]; then

@@ -168,6 +168,21 @@ jobs:
             throw 'The Start Menu shortcut is missing or has an invalid target.'
           }
 
+          function Invoke-UpdateInstaller {
+            $argsList = '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File .\install.ps1'
+            (Start-Process powershell.exe -ArgumentList $argsList -NoNewWindow -Wait -PassThru).ExitCode
+          }
+          $receipt = Join-Path (Split-Path -Parent $target) '.app-update-revision'
+          $env:EAM_INSTALL_EXPECTED_REVISION = '1' * 40
+          $env:EAM_INSTALL_NEXT_REVISION = '2' * 40
+          [IO.File]::WriteAllText($receipt, $env:EAM_INSTALL_EXPECTED_REVISION, [Text.Encoding]::ASCII)
+          if ((Invoke-UpdateInstaller) -ne 0) { throw 'The update with the matching receipt failed.' }
+          if ((Invoke-UpdateInstaller) -ne 75) { throw 'The stale update retry was not skipped.' }
+          if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($receipt)) -cne $env:EAM_INSTALL_NEXT_REVISION -or
+              -not (Test-Path -LiteralPath $target -PathType Leaf)) {
+            throw 'The stale retry did not preserve the updated application and its revision.'
+          }
+
   catalog:
     name: Catalog generator
     runs-on: ubuntu-latest

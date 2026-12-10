@@ -223,6 +223,22 @@ impl App {
         .style(style::canvas);
 
         let mut page = column![header, divider()];
+        if let Some(update) = self.app_update {
+            page = page
+                .push(
+                    container(
+                        row![
+                            text(update.label()).size(13).width(Fill),
+                            control("Dismiss", Tone::Quiet, Some(Message::DismissAppUpdate)),
+                        ]
+                        .spacing(8)
+                        .align_y(Center),
+                    )
+                    .width(Fill)
+                    .padding([3, if single { 10 } else { 20 }]),
+                )
+                .push(divider());
+        }
         if self.show_shortcuts {
             page = page
                 .push(

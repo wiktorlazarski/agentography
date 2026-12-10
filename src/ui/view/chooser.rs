@@ -165,6 +165,7 @@ impl ProjectChooser {
     }
 
     fn project_table(&self, short: bool, target_width: u32) -> View<'_> {
+        const REMOVE_WIDTH: u32 = 66;
         let headers = row![
             text("Folder")
                 .size(12)
@@ -173,6 +174,7 @@ impl ProjectChooser {
                 .width(Fill),
             target_heading(Target::Codex, target_width),
             target_heading(Target::ClaudeCode, target_width),
+            Space::new().width(REMOVE_WIDTH),
         ]
         .padding([9, 12])
         .align_y(Center);
@@ -195,11 +197,27 @@ impl ProjectChooser {
             .align_y(Center)
             .spacing(10)
             .width(Fill);
+            let remove = control(
+                "Remove",
+                Tone::Quiet,
+                self.picking
+                    .is_none()
+                    .then(|| Message::RemoveRecentProject(path.clone())),
+            )
+            .padding([7, 5]);
+            let remove = tooltip(
+                self.focus_ring(ChooserFocus::Remove(index), remove),
+                text(format!("Remove {} from recent projects", path.display())),
+                tooltip::Position::Top,
+            );
             rows = rows.push(
                 row![
                     project,
                     self.cell(index, Target::Codex, target_width),
-                    self.cell(index, Target::ClaudeCode, target_width)
+                    self.cell(index, Target::ClaudeCode, target_width),
+                    container(remove)
+                        .center_x(REMOVE_WIDTH)
+                        .id(Id::from(format!("remove-project-{index}")))
                 ]
                 .padding([5, 12])
                 .align_y(Center),
@@ -401,14 +419,17 @@ mod tests {
                 (cell.center_x() - ui.find(target.to_string())?.bounds().center_x()).abs() < 1.0
             );
         }
+        let remove = ui.click(id("remove-project-0"))?.bounds();
+        assert!(remove.is_within(&bounds));
         ui.click("Use project")?;
         assert!(matches!(
             ui.into_messages().collect::<Vec<_>>().as_slice(),
             [
                 Message::SelectProject(0, Target::Codex),
                 Message::SelectProject(0, Target::ClaudeCode),
+                Message::RemoveRecentProject(path),
                 Message::ConfirmProject
-            ]
+            ] if path == &app.recent_projects[0]
         ));
         Ok(())
     }

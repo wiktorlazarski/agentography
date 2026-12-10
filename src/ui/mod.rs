@@ -13,11 +13,13 @@ use std::{
     sync::Arc,
 };
 
+use crate::updates;
 use agentography::{
     catalog::{Catalog, Kind, SearchIndex},
     install::{self, Plan, Target},
 };
 use appearance::Appearance;
+pub(crate) use appearance::config_dir;
 use chooser::{ChooserFocus, ProjectChooser};
 use iced::{
     Size, Subscription, Task, event, keyboard, system, theme,
@@ -54,6 +56,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 app.recent_projects = recent_projects::load(directory);
             }
             let task = Task::batch([
+                updates::startup(app.preferences_dir.as_deref()).map(Message::AppUpdate),
                 system::theme().map(Message::InitialTheme),
                 app.load_document(),
             ]);
@@ -102,6 +105,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 struct App {
     catalog: Arc<Catalog>,
     appearance: Appearance,
+    app_update: Option<updates::Status>,
     zoom_percent: u8,
     system_theme: theme::Mode,
     preferences_dir: Option<PathBuf>,
@@ -167,6 +171,8 @@ enum Stage {
 enum Message {
     Appearance(Appearance),
     CycleAppearance,
+    AppUpdate(updates::Status),
+    DismissAppUpdate,
     Zoom(zoom::Action),
     InitialTheme(theme::Mode),
     SystemTheme(theme::Mode),
@@ -192,6 +198,7 @@ enum Message {
     GlobalTarget(Target),
     AddProject,
     SelectProject(usize, Target),
+    RemoveRecentProject(PathBuf),
     CancelChooser,
     ConfirmProject,
     ChooserKey(keyboard::key::Named),
@@ -345,6 +352,7 @@ impl App {
         Self {
             catalog,
             appearance: Appearance::System,
+            app_update: None,
             zoom_percent: 100,
             system_theme: theme::Mode::None,
             preferences_dir: None,
@@ -477,6 +485,14 @@ impl App {
 
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
+            Message::AppUpdate(status) => {
+                self.app_update = Some(status);
+                return Task::none();
+            }
+            Message::DismissAppUpdate => {
+                self.app_update = None;
+                return Task::none();
+            }
             Message::Zoom(action) => {
                 self.zoom_percent = action.apply(self.zoom_percent);
                 return Task::none();
@@ -972,6 +988,21 @@ mod tests {
     }
 
     #[test]
+    fn update_progress_preserves_the_open_project_chooser() {
+        let mut app = catalog_app();
+        let selected = app.results[app.selected];
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::AppUpdate(updates::Status::Building));
+        assert_eq!(app.app_update, Some(updates::Status::Building));
+        assert!(app.chooser.is_some());
+        let _ = app.update(Message::CancelChooser);
+        let _ = app.update(Message::AppUpdate(updates::Status::Installed));
+        let _ = app.update(Message::DismissAppUpdate);
+        assert!(app.app_update.is_none());
+        assert_eq!(app.results[app.selected], selected);
+    }
+
+    #[test]
     fn facets_keep_the_component_and_query_selects_the_best_match() {
         let mut app = catalog_app();
         assert_eq!(
@@ -1325,11 +1356,89 @@ mod tests {
     }
 
     #[test]
+    fn chooser_removes_history_immediately_and_keeps_the_confirmed_destination() {
+        use keyboard::key::Named;
+        let temp = tempfile::tempdir().unwrap();
+        let active = temp.path().join("active");
+        let other = temp.path().join("other");
+        let prefs = temp.path().join("settings");
+        for path in [&other, &active] {
+            std::fs::create_dir(path).unwrap();
+            std::fs::write(path.join("source"), b"keep").unwrap();
+            recent_projects::save(&prefs, path).unwrap();
+        }
+        let mut app = catalog_app();
+        app.preferences_dir = Some(prefs.clone());
+        app.recent_projects = recent_projects::load(&prefs);
+        app.project = Some(active.clone());
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::SelectProject(1, Target::ClaudeCode));
+        let _ = app.update(Message::RemoveRecentProject(active.clone()));
+        // A second queued press still refers to the same folder after the rows shift.
+        let _ = app.update(Message::RemoveRecentProject(active.clone()));
+        let chooser = app.chooser.as_ref().unwrap();
+        assert_eq!(chooser.projects, std::slice::from_ref(&other));
+        assert_eq!(chooser.selected, Some(0));
+        assert_eq!(chooser.target, Target::ClaudeCode);
+        assert_eq!(recent_projects::load(&prefs), std::slice::from_ref(&other));
+        let _ = app.update(Message::CancelChooser);
+        assert_eq!(app.project.as_ref(), Some(&active));
+        assert_eq!(app.target, Target::Codex);
+
+        let _ = app.update(Message::ChooseFolder);
+        assert_eq!(app.chooser.as_ref().unwrap().selected, None);
+        let _ = app.update(Message::SelectProject(0, Target::ClaudeCode));
+        let _ = app.update(Message::Tab(false));
+        assert_eq!(app.chooser.as_ref().unwrap().focus, ChooserFocus::Remove(0));
+        let _ = app.update(Message::ChooserKey(Named::Space));
+        let _ = app.update(Message::ConfirmProject);
+        let chooser = app.chooser.as_ref().unwrap();
+        assert!(chooser.projects.is_empty() && chooser.selected.is_none());
+        assert_eq!(chooser.focus, ChooserFocus::Add);
+        let _ = app.update(Message::CancelChooser);
+        let _ = app.update(Message::ChooseFolder);
+        assert_eq!(app.chooser.as_ref().unwrap().focus, ChooserFocus::Add);
+        assert_eq!(app.project.as_ref(), Some(&active));
+        assert!(recent_projects::load(&prefs).is_empty());
+        for path in [&active, &other] {
+            assert_eq!(std::fs::read(path.join("source")).unwrap(), b"keep");
+        }
+    }
+
+    #[test]
+    fn chooser_keeps_a_saved_row_on_write_failure_and_can_remove_a_newly_picked_row() {
+        let mut app = catalog_app();
+        let temp = tempfile::tempdir().unwrap();
+        let saved = temp.path().join("saved");
+        app.recent_projects.push(saved.clone());
+        let invalid_prefs = temp.path().join("file");
+        std::fs::write(&invalid_prefs, b"").unwrap();
+        app.preferences_dir = Some(invalid_prefs);
+        let _ = app.update(Message::ChooseFolder);
+        let _ = app.update(Message::RemoveRecentProject(saved.clone()));
+        let chooser = app.chooser.as_ref().unwrap();
+        assert!(chooser.error.is_some());
+        assert_eq!(chooser.projects, std::slice::from_ref(&saved));
+        assert_eq!(app.recent_projects, std::slice::from_ref(&saved));
+
+        let _ = app.update(Message::AddProject);
+        let request = app.chooser.as_ref().unwrap().picking.unwrap();
+        let staged = temp.path().to_owned();
+        let _ = app.update(Message::Folder(request, Some(staged.clone())));
+        let _ = app.update(Message::RemoveRecentProject(staged));
+        let chooser = app.chooser.as_ref().unwrap();
+        assert_eq!(chooser.projects, [saved]);
+        assert_eq!(chooser.selected, None);
+        assert!(chooser.error.is_none());
+    }
+
+    #[test]
     fn cancelling_the_chooser_restores_an_active_review() {
         let mut app = catalog_app();
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().to_owned();
         app.project = Some(path.clone());
+        app.recent_projects.push(path.clone());
         let plan = Arc::new(
             install::preview(&app.catalog, &app.catalog.entries[0], &path, app.target).unwrap(),
         );
