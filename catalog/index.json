@@ -10,13 +10,13 @@
       "id": "claude-code-templates",
       "name": "Claude Code Templates",
       "repository": "davila7/claude-code-templates",
-      "revision": "c32802dc95923c5862b12a462c96e61b5dc0ecd4"
+      "revision": "993c3263b171cf178c6a0bbabdac5203fc998293"
     },
     {
       "id": "voltagent",
       "name": "VoltAgent Codex Subagents",
       "repository": "VoltAgent/awesome-codex-subagents",
-      "revision": "9abe3279a0aa4ee518381af800ca1062398f5433"
+      "revision": "5594ced824f284093e1f5ee0557d81d9ae2b861b"
     },
     {
       "id": "proflead",
@@ -28,25 +28,25 @@
       "id": "playwright",
       "name": "Microsoft Playwright",
       "repository": "microsoft/playwright",
-      "revision": "2cfa0bc6777a4b385a39d02c398738c850f03602"
+      "revision": "897f16ae3382e19da28277a9fce8423cdd1bc3b9"
     },
     {
       "id": "apollo",
       "name": "Apollo GraphQL Skills",
       "repository": "apollographql/skills",
-      "revision": "02e1fc572a830921a7109d34b566289d05117389"
+      "revision": "7bb6475737811c4e20d6cee177d582b091ad44e0"
     },
     {
       "id": "trailofbits",
       "name": "Trail of Bits Skills",
       "repository": "trailofbits/skills",
-      "revision": "149d7b21f4067765b82e67029730b42d228ef4b4"
+      "revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5"
     },
     {
       "id": "sentry",
       "name": "Sentry Skills",
       "repository": "getsentry/skills",
-      "revision": "a582c51ee29d0f35e6ac321340796f77d43da733"
+      "revision": "c6bfe453920f579a497019f3b03e8adbf182c32d"
     }
   ],
   "entries": [
@@ -8454,6 +8454,48 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/skills/development/ccc/source.json",
+      "source": "claude-code-templates",
+      "kind": "skill",
+      "category": "development",
+      "name": "ccc",
+      "description": "This skill should be used when code search is needed (whether explicitly requested or as part of completing a task), when indexing the codebase after changes, or when the user asks about ccc, cocoindex-code, or the codebase index. Trigger phrases include 'search the codebase', 'find code related to', 'update the index', 'ccc', 'cocoindex-code'.",
+      "discovery_category": "Software development",
+      "discovery_topic": "Architecture & maintenance",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "skills/ccc/SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "5e8c0ba20456f84943cba547175e212962117b43ad1b20c877aa983429eb256c",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "skills/ccc/SKILL.md",
+              "sha256": "481b615dcb1d4c1f9309448c61f55ec076fdb940559f1ec6a6e75dfad8fe2958",
+              "executable": false
+            },
+            {
+              "path": "skills/ccc/references/management.md",
+              "sha256": "0e7c6ee275181c36126d71243934c10c4dfd383501003dc24ada57713e2efa21",
+              "executable": false
+            },
+            {
+              "path": "skills/ccc/references/settings.md",
+              "sha256": "2c0af1a098a3c15bb68196b6f938dd7e448e8c83adb89e3c569affb5c69714a7",
+              "executable": false
+            }
+          ],
+          "repository": "cocoindex-io/cocoindex-code",
+          "revision": "e1c6636a046cb7cd1ff697ea72eb336043a4a4a6",
+          "upstream_path": "cli-tool/components/skills/development/ccc/source.json"
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/settings/statusline/ccx-handoff-statusline.json",
       "source": "claude-code-templates",
       "kind": "setting",
@@ -12595,6 +12637,54 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/skills/development/cma-orphaned-resources/SKILL.md",
+      "source": "claude-code-templates",
+      "kind": "skill",
+      "category": "development",
+      "name": "cma-orphaned-resources",
+      "description": "Find orphaned resources in a Claude Managed Agents (CMA) account: audit it for orphaned and unused agents, environments, sessions, files, vaults and skills, and write a Markdown report. Use when the user asks about orphaned resources, or wants to audit, inventory or clean up Claude Managed Agents resources; find duplicate agents or environments, duplicate uploaded files, orphaned or stale sessions, archived agents, unused vaults or skills; or asks what is left over in their…",
+      "discovery_category": "Agent tools & workflows",
+      "discovery_topic": "Context & memory",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "cli-tool/components/skills/development/cma-orphaned-resources/SKILL.md",
+          "files": [
+            {
+              "path": "cli-tool/components/skills/development/cma-orphaned-resources/SKILL.md",
+              "sha256": "bd2da82eb1709749dd21941dabe3b5f5bbb036719fb43d567dfcc1e630a32708",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/skills/development/cma-orphaned-resources/references/checks.md",
+              "sha256": "efae8e6c4e815a297832b547e4b3092983c9cab7ccce27185d55bf0ad9012645",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/skills/development/cma-orphaned-resources/references/prevention.md",
+              "sha256": "c49e9672f1fcd604966bb619518a0d1eedbef04f7f46c95f0c1b5e5290ad0fd7",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/skills/development/cma-orphaned-resources/scripts/analyze.py",
+              "sha256": "7ff03bad305a6f453b6eefd5fa683ab6581e48244ec312f772baeffb8ae69d61",
+              "executable": true
+            },
+            {
+              "path": "cli-tool/components/skills/development/cma-orphaned-resources/scripts/collect.py",
+              "sha256": "f8997b402c89d83c74c894958a1ac078aa6ea0aed2f0f03daa2da6468453b018",
+              "executable": true
+            },
+            {
+              "path": "cli-tool/components/skills/development/cma-orphaned-resources/scripts/report.py",
+              "sha256": "e2c18f42ce27c1b0ea75fba8c13a99e35df8d5075e3cb8ee61daa86e20828763",
+              "executable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "agency:engineering/engineering-cms-developer.md",
       "source": "agency",
       "kind": "agent",
@@ -12690,6 +12780,38 @@
               "executable": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/skills/productivity/cocomem/source.json",
+      "source": "claude-code-templates",
+      "kind": "skill",
+      "category": "productivity",
+      "name": "cocomem",
+      "description": "Search and read the history of past coding-agent sessions (Claude Code, Codex, Gemini CLI, opencode, Cursor) on this machine with the `cocomem` CLI. Use it when earlier work may hold the answer: the user's earlier instructions and preferences, why a file was changed, how something was fixed before, what the user asked or decided earlier, which commands work in this project, what an earlier session did before context was compacted, or where unfinished work stopped.",
+      "discovery_category": "Agent tools & workflows",
+      "discovery_topic": "Runtime configuration",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "skills/cocomem/SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "5e8c0ba20456f84943cba547175e212962117b43ad1b20c877aa983429eb256c",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "skills/cocomem/SKILL.md",
+              "sha256": "3db25e3eb5360089c1b5b4be246f5f97079fb3d8a05b0ca10a3155e10dfd0d1d",
+              "executable": false
+            }
+          ],
+          "repository": "cocoindex-io/cocomem",
+          "revision": "e54e0162c886a6059ac1f39d25e04828297c26c2",
+          "upstream_path": "cli-tool/components/skills/productivity/cocomem/source.json"
         }
       ]
     },
@@ -14203,6 +14325,55 @@
               "executable": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/mods/ui/console-viewer/.claude-plugin/plugin.json",
+      "source": "claude-code-templates",
+      "kind": "mod",
+      "category": "ui",
+      "name": "console-viewer",
+      "description": "A side pane with what your Claude Console holds, read through Anthropic's CLI (ant): agents, sessions, deployments, environments, memory stores and credential vaults, plus files and skills. The sidebar follows the Console's sections; each item opens to its details. Says how to install ant when it is missing and how to sign in when it is signed out. Read-only.",
+      "discovery_category": "Agent tools & workflows",
+      "discovery_topic": "Terminal appearance",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mods/ui/console-viewer/.claude-plugin/plugin.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mods/ui/console-viewer/.claude-plugin/plugin.json",
+              "sha256": "7a8764ff1fa6f67108bbaa277fcc8eb591a8122de9a9831181974e31dc471892",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/console-viewer/README.md",
+              "sha256": "3fbfec4cd475f6ab0a65139381b75c7f1f10d2ad4c45e4d0441b99bc7e73e3d2",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/console-viewer/hooks/console-viewer.tsx",
+              "sha256": "cfd126cfcd59de32ec5b0cd132020ae042814d0af7538f9ac1eed030ccab4a51",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/console-viewer/hooks/console.ts",
+              "sha256": "89ca74c717fdcee643856417b67e58c5c4e85f2219c40c793fac5272ab56b1fe",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/console-viewer/hooks/hooks.json",
+              "sha256": "7d63f444f7bb412ab283b526027e368784fe6dbc4e2bc9f2374863cf861cc12d",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/console-viewer/tests/console-viewer.test.tsx",
+              "sha256": "3c92dbc1db85b2d90365f25519a7d6efa6faf83076184c967a21e1cc5289ba93",
+              "executable": false
+            }
+          ],
+          "notice": "This mod uses Claude Code function hooks. Activation requires a compatible Claude Code runtime."
         }
       ]
     },
@@ -16982,6 +17153,29 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/mcps/marketing/databuddy.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "marketing",
+      "name": "databuddy",
+      "description": "Databuddy web and product analytics: traffic, pages, referrers, funnels, goals, errors, Web Vitals, session replays, and investigations that show why a metric moved. Can also manage goals, funnels, annotations, feature flags and short links, with a preview before every change. Sign in with your Databuddy account when the server asks (OAuth). Free plan with 10,000 events a month; paid plans for more. Docs: https://www.databuddy.cc/docs/api/mcp",
+      "discovery_category": "Business & marketing",
+      "discovery_topic": "Marketing & growth",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/marketing/databuddy.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/marketing/databuddy.json",
+              "sha256": "465fd3f1db24f9f2f21464630b8cba9041a1e82095cf0a6b4e4eed2dd65cbd1f",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "claude-code-templates:cli-tool/components/mcps/marketing/datacircle.json",
       "source": "claude-code-templates",
       "kind": "mcp",
@@ -19045,6 +19239,29 @@
             {
               "path": "cli-tool/components/agents/devops-infrastructure/devops-troubleshooter.md",
               "sha256": "bce9d4d3497f1adeec275c0aaaa55d9bda7bcad6445a84790983f3b73ccbe074",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/mcps/productivity/devplan-com.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "productivity",
+      "name": "devplan-com",
+      "description": "Devplan (devplan.com): product memory for AI agents: what customers asked for, what the team decided and what actually shipped, with every answer traced to its source. Ask \"why did we build it this way?\" and get the decision, who asked for it and whether it shipped, with links to the tickets, calls and PRs behind it. Hosted remote MCP server (Streamable HTTP) with OAuth sign-in; no key in the file. Not related to the existing devtools/devplan-mcp entry. Docs:…",
+      "discovery_category": "Productivity & collaboration",
+      "discovery_topic": "Projects & planning",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/productivity/devplan-com.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/productivity/devplan-com.json",
+              "sha256": "2b750852fec8b9882c6dae721bca2e3ca350fa173c39263411f9e23382a12e91",
               "executable": false
             }
           ]
@@ -22879,6 +23096,29 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/mcps/marketing/ecommerce-toolkit-mcp.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "marketing",
+      "name": "ecommerce-toolkit-mcp",
+      "description": "MIT-licensed MCP server implementing 6 deterministic read-only e-commerce tools locally over stdio via Docker with --network=none (100% offline at runtime once the digest-pinned GHCR image is cached; initial Docker run pulls the image from GHCR if not already present locally): GS1 GTIN check-digit validation, Schema.org Product JSON-LD verification, Google/Meta shopping feed QA, Pareto ABC inventory & reorder planning, 2026-2027 retail calendar (.ics export), and…",
+      "discovery_category": "Business & marketing",
+      "discovery_topic": "Marketing & growth",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/marketing/ecommerce-toolkit-mcp.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/marketing/ecommerce-toolkit-mcp.json",
+              "sha256": "e202b9792ed8a986649d4acb806aa9dc2dec0a13daebd9ad9b666b773f935455",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "agency:game-development/economy-designer.md",
       "source": "agency",
       "kind": "agent",
@@ -26157,6 +26397,29 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/mcps/web-data/feedmcp.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "web-data",
+      "name": "feedmcp",
+      "description": "FeedMCP remote MCP server for read-only public social media, creator marketing, ad library, and search trend data across 21 global and Chinese platforms (193 endpoints): Xiaohongshu (RedNote + PGY), Douyin (+ Xingtu & Ocean Engine Index), WeChat Official Accounts/Channels/Search, Weibo, Bilibili, Zhihu, Kuaishou, TikTok, YouTube, Instagram, X, Reddit, LinkedIn, and Meta/Google Ads. Tools: find, describe, call, account. Hosted at https://api.feedmcp.com/mcp (nothing runs…",
+      "discovery_category": "Data & AI",
+      "discovery_topic": "Web search & extraction",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/web-data/feedmcp.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/web-data/feedmcp.json",
+              "sha256": "956488f7f121d6eddd159dfd7b144ed70df9ae980f36f0c75c1e65aa29a5d201",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "agency:engineering/engineering-feishu-integration-developer.md",
       "source": "agency",
       "kind": "agent",
@@ -28056,6 +28319,44 @@
               "executable": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/skills/productivity/fontego/source.json",
+      "source": "claude-code-templates",
+      "kind": "skill",
+      "category": "productivity",
+      "name": "fontego",
+      "description": "Work with Fontego workspaces through the fontego CLI. Fontego hosts shared folders (workspaces) on a server, with history, per-workspace roles and sync, so several people and their agents work on the same files. Use it when the user mentions Fontego or a workspace hosted there, when a folder has a hidden .fontego/ directory (a synced copy), or to clone, sync, search, read or change a shared workspace.",
+      "discovery_category": "Productivity & collaboration",
+      "discovery_topic": "Projects & planning",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "skills/fontego/SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "NOTICE",
+              "sha256": "7779fd64293a4ce6d5ef51015686718467ad78d6e585b3b3d17c96d300f63876",
+              "executable": false,
+              "relative_path": "NOTICE"
+            },
+            {
+              "path": "skills/fontego/SKILL.md",
+              "sha256": "f4c7cca70c4dbd2df684adfd4017ee0e6069249dec3d795fdf116dc81f3a9a50",
+              "executable": false
+            }
+          ],
+          "repository": "fontego-ai/fontego-plugin",
+          "revision": "00b62912eddf4247c81ce2069ece949c1278ec98",
+          "upstream_path": "cli-tool/components/skills/productivity/fontego/source.json"
         }
       ]
     },
@@ -31089,6 +31390,29 @@
             {
               "path": "cli-tool/components/skills/gmod-addon-maker/references/state-exp.md",
               "sha256": "0b2d950fa1420af4b2d7131ea0923618307e55598cdc3350afcd2cbe09f7f184",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/mcps/marketing/gmv-mcp.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "marketing",
+      "name": "gmv-mcp",
+      "description": "GMV remote Streamable HTTP MCP server providing read-only access to 370+ verified e-commerce AI tools, Agent Skills, checked pricing tiers, structured alternatives, and store MCP servers across Shopify, WooCommerce, Amazon, Etsy, and TikTok Shop. Hosted at https://mcp.gmv.dev (nothing runs locally), free, no sign-in or API key required. Official MCP Registry: dev.gmv/gmv-mcp@1.0.1. Source & stdio bridge: https://github.com/gmvdotdev/mcp.",
+      "discovery_category": "Business & marketing",
+      "discovery_topic": "Marketing & growth",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/marketing/gmv-mcp.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/marketing/gmv-mcp.json",
+              "sha256": "b602bfa2175ff9cc12b41009c95aec2912a99a56a3e7fbeee59c15e472d68797",
               "executable": false
             }
           ]
@@ -39016,7 +39340,7 @@
       "kind": "mcp",
       "category": "integration",
       "name": "levea",
-      "description": "Levea remote MCP server (Streamable HTTP, OAuth 2.1 sign-in or Bearer API key at livecore.ai; free tier and paid plans). Autonomous AI video editor that turns natural-language prompts or long recordings into finished videos: viral clips, 280+ animated caption templates, 9:16 speaker reframing, silence cleanup, B-roll, motion graphics, voiceover, brand kits, and cloud MP4 exports. Guide:…",
+      "description": "Levea remote MCP server (Streamable HTTP, OAuth 2.1 sign-in or Bearer API key at livecore.ai; free tier and paid plans). Autonomous AI video editor that turns natural-language prompts or long recordings into finished videos: viral clips, 200+ animated caption templates, 6-mode 9:16 speaker reframing, silence cleanup, B-roll, After Effects motion graphics & 3D rigs, Keylight chroma key, voiceover, brand kits, and 10-bit cloud MP4 exports. Guide:…",
       "discovery_category": "Security & compliance",
       "discovery_topic": "Identity & permissions",
       "variants": [
@@ -39026,7 +39350,7 @@
           "files": [
             {
               "path": "cli-tool/components/mcps/integration/levea.json",
-              "sha256": "9c9d8404aec7a12daac53343d182ddd2342361e14bf88064ba41039a43b053e0",
+              "sha256": "f1921c57a243d4a3c8ce32286a55c14707857c39cdedd2aa9c48f8b2b834f690",
               "executable": false
             }
           ]
@@ -47543,6 +47867,73 @@
               "executable": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/skills/development/metavr-cli/source.json",
+      "source": "claude-code-templates",
+      "kind": "skill",
+      "category": "development",
+      "name": "metavr-cli",
+      "description": "Installs and uses metavr, the Meta VR CLI and MCP server for Meta VR and Horizon OS: device setup, app install, logs, screenshots, UI dumps/taps, perf capture, and docs search. Use when looking up a metavr command, flag, or capability, when scripting taps on a device, or when a device is not found, unauthorized, offline, or USB permissions fail.",
+      "discovery_category": "Software development",
+      "discovery_topic": "Technical documentation",
+      "variants": [
+        {
+          "format": "portable",
+          "path": "skills/metavr-cli/SKILL.md",
+          "files": [
+            {
+              "path": "LICENSE",
+              "sha256": "c6954490245296b76ac2dacb8f89f58a8927bb696ee43d29751966de53876f55",
+              "executable": false,
+              "relative_path": "LICENSE"
+            },
+            {
+              "path": "skills/metavr-cli/SKILL.md",
+              "sha256": "992257a45074f629be25861692152a985840e11f03b9b39c3725172a9d23c1c5",
+              "executable": false
+            },
+            {
+              "path": "skills/metavr-cli/references/device-connection.md",
+              "sha256": "b1678151eec0ee754d607382000dbe9955b606a802d03a06986186f28cdd2191",
+              "executable": false
+            },
+            {
+              "path": "skills/metavr-cli/references/metavr-agent-workflows.md",
+              "sha256": "ec318bcc5f22b064ea3fc43631ca100631c5f9a47bb6dfc217da774991be8514",
+              "executable": false
+            },
+            {
+              "path": "skills/metavr-cli/references/metavr-app-management.md",
+              "sha256": "68307524e80700d73579baa61ad7c4a30e67501488e6f292a11d81f0bcb2a5dd",
+              "executable": false
+            },
+            {
+              "path": "skills/metavr-cli/references/metavr-dev-tools.md",
+              "sha256": "29a8b7048bfbcc3b358004e073e565b644e288307b5d243c33e26d418df84a82",
+              "executable": false
+            },
+            {
+              "path": "skills/metavr-cli/references/metavr-device-management.md",
+              "sha256": "bd3d95050a03e785b042bb9562277dce4314acca117597235cde9af1fcb058e9",
+              "executable": false
+            },
+            {
+              "path": "skills/metavr-cli/references/metavr-docs-search.md",
+              "sha256": "c93901b47947bd6cc5ee97a52916fa9da64466514a0b95b4f16e021a518de5cd",
+              "executable": false
+            },
+            {
+              "path": "skills/metavr-cli/references/metavr-perf-tools.md",
+              "sha256": "ca8b0d1ea726575ef3d015e19cc5845714738647e8c636e35099d19a64bc62f0",
+              "executable": false
+            }
+          ],
+          "repository": "meta-quest/agentic-tools",
+          "revision": "fa4da783902e03f69e572baf8a04c9f403a3a08b",
+          "upstream_path": "cli-tool/components/skills/development/metavr-cli/source.json"
         }
       ]
     },
@@ -61183,6 +61574,29 @@
       ]
     },
     {
+      "id": "claude-code-templates:cli-tool/components/mcps/devtools/proofscene.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "devtools",
+      "name": "proofscene",
+      "description": "Proofscene remote MCP server for company logos in a project: finds a company's official logo from its website with SVG, PNG, PDF and EPS downloads (white or transparent background), shows a logo turning in 3D with the link that makes a 3D logo animation video, spinning GIF, intro, STL/3MF 3D-print file or 3D card mockup, and explains interactive 3D proofs for print shops. Three read-only tools. Hosted at https://proofscene.com/api/mcp (nothing runs locally), no sign-in or…",
+      "discovery_category": "Software development",
+      "discovery_topic": "Frontend & web apps",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/devtools/proofscene.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/devtools/proofscene.json",
+              "sha256": "1097da8e38e579834e8628bdfafc7e2d3b652cd8669c6ad67ced6c7c8392e209",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "trailofbits:plugins/property-based-testing/skills/property-based-testing/SKILL.md",
       "source": "trailofbits",
       "kind": "skill",
@@ -67197,6 +67611,29 @@
             {
               "path": "cli-tool/components/agents/security/repo-publication-auditor.md",
               "sha256": "16de9af0ad111b372add8dbf4114f551b0d47edcb1ecc05641ec06f42005d3e0",
+              "executable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/mcps/devtools/repoforai.json",
+      "source": "claude-code-templates",
+      "kind": "mcp",
+      "category": "devtools",
+      "name": "repoforai",
+      "description": "RepoForAI remote MCP server (Streamable HTTP, no account or API key). Live open-source AI GitHub intelligence: 24h/7d star velocity from 6-hour snapshots, deterministic 0-100 Engineering Health Scores, SPDX commercial license checks (MIT/Apache-2.0 vs AGPL/copyleft), head-to-head repo comparisons, open-source alternatives to proprietary AI tools, and structured .md architecture briefings. Strictly read-only; nothing on your machine is read. Open-source MIT stdio bridge also…",
+      "discovery_category": "Software development",
+      "discovery_topic": "Developer tools",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mcps/devtools/repoforai.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mcps/devtools/repoforai.json",
+              "sha256": "6c8cc08860494c00641686d9478ec012a5238a2fb1d052750b5bd88068294d19",
               "executable": false
             }
           ]
@@ -83685,7 +84122,7 @@
       "kind": "mcp",
       "category": "web",
       "name": "tinyfish",
-      "description": "TinyFish Web Agent - Web browsing and data extraction via MCP with real-time progress streaming, async tasks, and stealth browser profiles. Requires a TinyFish account (tinyfish.ai) with active subscription. Uses OAuth 2.1 authentication.",
+      "description": "TinyFish MCP Server - Web search (web, news and research papers, with country, language, domain and date filters), page fetch (up to 10 URLs per call as Markdown, HTML or JSON, including JavaScript-rendered pages and PDFs) and a hosted browser agent that works through a site from a goal and a URL. Remote server hosted by TinyFish. Requires a TinyFish account (tinyfish.ai). Uses OAuth 2.1 authentication; an API key in the X-API-Key or Authorization: Bearer header is also…",
       "discovery_category": "Data & AI",
       "discovery_topic": "Web search & extraction",
       "variants": [
@@ -83695,7 +84132,7 @@
           "files": [
             {
               "path": "cli-tool/components/mcps/web/tinyfish.json",
-              "sha256": "d949eff67ea757a26224dceae9504023e2b79e767827f1343fc51e8d0dbc11c8",
+              "sha256": "1700ca3c343332486fa685a4cf6d59ba1ef310e4eca716bd176752144de101fe",
               "executable": false
             }
           ]
@@ -88983,6 +89420,70 @@
               "executable": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "claude-code-templates:cli-tool/components/mods/ui/wrapped/.claude-plugin/plugin.json",
+      "source": "claude-code-templates",
+      "kind": "mod",
+      "category": "ui",
+      "name": "wrapped",
+      "description": "/wrapped shows your year with Claude Code as a carousel of animated slides, like a story: a welcome, the year in numbers, a calendar that fills week by week, month by month, your busiest day, your hour, your favorite model, tokens, top tools, top projects, your records and your Claude Code personality, ending with a thank-you from Claude Code and aitmpl.com. Built from your own stats-cache.json and this year's transcripts; nothing leaves the machine. Full window by default,…",
+      "discovery_category": "Agent tools & workflows",
+      "discovery_topic": "Terminal appearance",
+      "variants": [
+        {
+          "format": "claude_code",
+          "path": "cli-tool/components/mods/ui/wrapped/.claude-plugin/plugin.json",
+          "files": [
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/.claude-plugin/plugin.json",
+              "sha256": "67b747ca667233e9fe2d21b3013263c998bdde8912d14188ab03f7a9e88e2a86",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/README.md",
+              "sha256": "2288902df1ff061bffc294cc43ddaaeb6f4a53ac0451dd464e83c16c36666607",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/hooks/deck.tsx",
+              "sha256": "53df469ea9043b6e4a15797530b215a595361d5c0001ebafd58f782e62ee8df5",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/hooks/font.ts",
+              "sha256": "83516432ac8496e3bf5ec4bcef771ef49215d49e3c80bfa833ad28a04d255eae",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/hooks/hooks.json",
+              "sha256": "d8597e2d327dd1e5492eaffde42f34360016cf6ffa5f5fee648cec96b0f7098b",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/hooks/i18n.ts",
+              "sha256": "13e2f33b4305f1d92606ffaee0894b63e546e42812352d21263a899b6289ccc1",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/hooks/register.tsx",
+              "sha256": "65ec5ffc5902bfee2a842bbc9c14bff0879e2b352e7f6c08b1b9a3319960b736",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/hooks/stats.ts",
+              "sha256": "0ec0c864e4a38596b1546716c657291cc0b0c54b116876721254a21aebeb5a79",
+              "executable": false
+            },
+            {
+              "path": "cli-tool/components/mods/ui/wrapped/tests/wrapped.test.tsx",
+              "sha256": "9aeae382a7c1a8094defd0d76408c6da823bf4930fa9983a9e4707785a9cd3b9",
+              "executable": false
+            }
+          ],
+          "notice": "This mod uses Claude Code function hooks. Activation requires a compatible Claude Code runtime."
         }
       ]
     },
